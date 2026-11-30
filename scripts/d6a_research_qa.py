@@ -211,14 +211,16 @@ def decode(row, paths, categories):
     return rgb, teacher, shape, grid, gsd
 
 
-def inspect(candidate, row, groups, object_folds, duplicates, categories, root, evidence, seed):
+def inspect(candidate, row, groups, object_folds, duplicates, categories, root, evidence, seed,
+            *, preflight=None):
     result = dict(image_id=candidate['image_id'], oam_id=candidate['oam_id'],
                   validation_fold=candidate['validation_fold'], window_decision=None,
                   source_hash_verification='NOT_CHECKED')
     try:
         check(row is not None, EXCLUDE, 'OUTSIDE_PINNED_CATALOG')
         result.update(split=row['split'], official_split=row['official_split'])
-        result.update(source_preflight(row, candidate, groups, object_folds, duplicates, evidence))
+        result.update((preflight or source_preflight)(row, candidate, groups, object_folds,
+                                                      duplicates, evidence))
         stem = f"{row['oam_id']}_{row['image_id']}"
         paths = {key: local_file(root, f'extracted/dataset/holdout/{folder}/{stem}{suffix}')
                  for key, folder, suffix in [('rgb', 'images', '.tif'), ('annotation', 'masks', '.png')]}
