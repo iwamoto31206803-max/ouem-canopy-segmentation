@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager
+import errno
 import json
 import os
 from pathlib import Path
@@ -274,16 +275,40 @@ def inspect_batch(plan, number):
 
 def reuse_tile(root, tile, row, check, groups, objects, evidence):
     old = tile['reuse']['result']
-    result = dict(old, disposition='REUSED_A5', a5_report_sha256=tile['reuse']['report_sha256'])
+    candidate = tile['candidate']
+    expected = candidate.get('source_hashes')
+    evidence_fields = {k: v for k, v in candidate.items() if k != 'source_hashes'}
+    evidence_fields['source_hash_verification'] = 'NOT_CHECKED'
+    if expected is not None:
+        evidence_fields['expected_source_hashes'] = expected
     try:
-        check(row, tile['candidate'], groups, objects, set(), evidence)
-        paths = source_files(root, row)
-        qa.check(all(p.is_file() for p in paths.values()), qa.HOLD, 'LOCAL_SOURCE_FILE_MISSING')
-        qa.check({k: qa.sha(p) for k, p in paths.items()} == old['source_hashes'],
-                 qa.FAIL, 'A5_REUSE_SOURCE_BYTES_MISMATCH')
+        check(row, candidate, groups, objects, set(), evidence)
+        try:
+            paths = source_files(root, row)
+            qa.check(all(p.is_file() for p in paths.values()), qa.HOLD, 'LOCAL_SOURCE_FILE_MISSING')
+            actual = {k: qa.sha(p) for k, p in paths.items()}
+        except OSError as exc:
+            if (exc.errno in {errno.ENOMEM, errno.ENOSPC, errno.EMFILE, errno.ENFILE,
+                              getattr(errno, 'EDQUOT', -1)}
+                    or getattr(exc, 'winerror', None) in {8, 14, 39, 112, 1450, 1453, 1454, 1455, 1816}):
+                raise
+            raise qa.Decision(qa.FAIL, 'A5_REUSE_SOURCE_READ_ERROR',
+                              {'errno': exc.errno, 'winerror': getattr(exc, 'winerror', None)}) from None
+        evidence_fields['source_hashes'] = actual
+        evidence_fields['source_hash_verification'] = (
+            'SOURCE_AUTHENTICITY_NOT_EXTERNALLY_VERIFIED' if expected is None else
+            'MATCHED_EXTERNAL_EXPECTED_SHA256' if actual == expected else
+            'EXTERNAL_EXPECTED_SHA256_MISMATCH')
+        qa.check(actual == old['source_hashes'], qa.FAIL, 'A5_REUSE_SOURCE_BYTES_MISMATCH')
+        qa.check(expected is None or actual == expected, qa.FAIL,
+                 'A5_REUSE_EXTERNAL_EXPECTED_SHA256_MISMATCH')
     except qa.Decision as exc:
         # Keep the prior crop only in the frozen plan, never emit it as an eligible new result.
-        return dict(tile['candidate'], final_decision=exc.result, disposition='A5_REUSE_BLOCKED')
+        return dict(evidence_fields, final_decision=exc.result, disposition='A5_REUSE_BLOCKED')
+    result = dict(old, **evidence_fields, disposition='REUSED_A5',
+                  a5_report_sha256=tile['reuse']['report_sha256'])
+    if expected is None:
+        result.pop('expected_source_hashes', None)
     return result
 
 
@@ -296,7 +321,7 @@ def batch_tiles(plan, number):
     return batch
 
 
-def partition_result(plan, pin, number, results):
+def partition_result(plan, pin, number, results, environment):
     tiles = batch_tiles(plan, number)
     expected = [t['candidate']['image_id'] for t in tiles]
     actual = [r['image_id'] for r in results]
@@ -304,7 +329,8 @@ def partition_result(plan, pin, number, results):
          and all(r['final_decision']['status'] in VALID_STATUS
                  and all(r[k] == t['candidate'][k] for k in ('oam_id', 'validation_fold'))
                  for r, t in zip(results, tiles)), 'D7_BATCH_ACCOUNTING')
-    return dict(policy=POLICY, plan_sha256=pin, batch=number, results=results)
+    return dict(policy=POLICY, plan_sha256=pin, batch=number, results=results,
+                environment=environment)
 
 
 def verified_batches(plan, pin, output):
@@ -316,7 +342,8 @@ def verified_batches(plan, pin, output):
             continue
         need(path.stat().st_size <= REPORT_LIMIT, 'D7_REPORT_CAP')
         record = qa.strict_json(path.read_bytes())
-        report = partition_result(plan, pin, number, record['report']['results'])
+        report = partition_result(plan, pin, number, record['report']['results'],
+                                  record['report']['environment'])
         need(record['receipt_sha256'] == identifier({k: v for k, v in record.items() if k != 'receipt_sha256'})
              and report == record['report'] and identifier(report) == record['report_sha256'],
              'D7_BATCH_RECEIPT_MISMATCH')
@@ -393,7 +420,12 @@ def worker(action, request_path, destination):
         need(action == 'batch', 'D7_WORKER_ACTION')
         plan = load_plan(Path(request['plan']), request['pin'])
         number = request['batch']
-        value = partition_result(plan, request['pin'], number, inspect_batch(plan, number))
+        # The offline worker cannot probe Git. The launcher binds the plan's commit,
+        # and the running worker records its script bytes and installed environment.
+        environment = dict(qa.environment(), plan_git_commit=plan['commit'],
+                           worker_script_sha256_raw=qa.sha(Path(__file__)))
+        value = partition_result(plan, request['pin'], number, inspect_batch(plan, number),
+                                 environment)
         limit = REPORT_LIMIT
     write_new(destination, canonical(value), limit)
     print(json.dumps(dict(sha256=qa.sha(destination))))
@@ -462,7 +494,7 @@ def run_batches(plan_path, plan, pin, output, batch_limit):
             need(used + 2*REPORT_LIMIT <= RUN_LIMIT, 'RESOURCE_STOP: campaign report cap')
 
             def publish(stage, _file, report, measurements):
-                expected = partition_result(plan, pin, n, report['results'])
+                expected = partition_result(plan, pin, n, report['results'], report['environment'])
                 need(report == expected, 'D7_WORKER_REPORT_MISMATCH')
                 sealed = dict(report=report, report_sha256=identifier(report), measurements=measurements)
                 sealed['receipt_sha256'] = identifier(sealed)
