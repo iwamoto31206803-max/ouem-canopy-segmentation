@@ -1,8 +1,21 @@
 # OUEM Canopy Segmentation — Next Roadmap
 
-Revision **2026-11-26** — D5 and D6-A5 preserved; D6-B implementation ready for review. This roadmap remains subordinate to the [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md) and [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md). The Charter's M1/M2/D0–D5 scope remains in force; D6-A/B here name *research workstreams*, not new formal acceptance gates.
+Revision **2026-11-30** — D6 execution, preservation and analysis reviewed; next resource-expansion design proposed. This roadmap remains subordinate to the [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md) and [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md). The Charter's M1/M2/D0–D5 scope remains in force; D6-A/B here name *research workstreams*, not new formal acceptance gates.
 
-## Current work order — review D6-B preparation for segmented training (2026-11-26)
+## Current work order — eligible cached-data expansion design (2026-11-30)
+
+[D6 review](PROJECT_REVIEW_20261130.md): 700 updates completed on the frozen 175 Train / 25 fresh Val A5 and separate Val18 across four reported sessions. Ten sealed records read back, GEEKOM/HDD archives and fixed update/restore/metric audit passed on reported evidence. Independent provider runtime confirmation HOLD; preserve this limitation. Further D6 performance diagnostics are stopped. No accuracy gate and no selection of Step350 or Step700 as final deployment model.
+
+| Proposed next work | Scope / decision boundary |
+| --- | --- |
+| Resource expansion design | Use the located 3341 Train tiles / 384 groups and 828 Val tiles / 102 groups from fixed CC BY v1. 239 Train tiles / 189 groups cumulatively used across G2/v5/A5; 3102 Train tiles unused, not automatically eligible. Reconcile A5-only versus all-line denominators and the missing A1/STAC/geometry evidence. |
+| Scalable admission and products | Prefer additional groups and distinct tiles within them before overlapping windows; use versioned objective QA and bounded batches, source-balanced sampling, immutable manifests and measured yield. Keep published labels as-is, no per-image visual gate; retain explicit HOLD/rights and split protections. Review any necessary policy/reader/sampler changes before execution. |
+| Next training | Retain Satlas-first baseline; propose data size, window count, update budget, cadence and initialization later, with fixed Val25/Val18 comparators and official Test isolated. Persist preflight/reset evidence in next approved run. No GPU run or paid resource approved here. |
+| Practical OUEM milestone | Revisit Charter M1 completion and schedule lightweight qualitative GSI review (M2) once suitable candidate is available; avoid indefinitely delaying this with source-domain refinement. No new quantitative Japan GT gate. Formal R1, GT54 independence and commercial/production clearance remain separate. |
+
+No new processing/acquisition, training, pruning or implementation is authorized by this roadmap update. Existing archives remain intact. [Issue #100](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/100) stays open pending acceptance of the review disposition.
+
+## Historical work order — D6-B preparation (2026-11-26)
 
 **Achieved in the bounded exploratory sense:** v5 Train **70 originals / 139 windows**, Val **18 originals / 18 fixed windows**; original D5 **280-update GPU run** completed; original Step280 checkpoint pinned and recovered on GEEKOM-A6 CPU. Visually meaningful source-domain canopy predictions were generated. Full fixed Val18 recomputation covered **18 windows / 903,168 pixels**, reporting micro IoU **0.616** and macro IoU **0.407**; **22 evidence files** passed local-copy and independent private Drive remote readback checks. [D5-B2 record](implementation/D5B2B_STEP280_VAL18_RECOVERY_RECORD.md), [Issue #95](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/95).
 

@@ -4,7 +4,13 @@ Engineering repository for a practical **RGB tree-canopy semantic-segmentation c
 
 **Goal:** Use Japanese GSI aerial RGB imagery at approximately 0.5–0.6 m/ground pixel to produce usable 2D tree-canopy masks for OUEM's simplified 3D canopy, shade/heat and landscape workflows. The priority is a maintainable, reproducible implementation with documented rights and limitations—not a state-of-the-art benchmark or individual-tree delineation.
 
-## Current state — 2026-11-26 D5 research milestone and D6-B preparation
+## Current state — 2026-11-30 D6 research execution and review
+
+The D6-B run `d6-a5-main700-01` completed 700 optimizer updates on A5 (175 Train groups/patches, 25 fresh Val; historical Val18 separate), across four reported Colab sessions. All ten sealed records passed owner-operated independent Drive readback; GEEKOM/HDD archives and the 700-update/three-restore lineage audit passed on reported local evidence. Independent provider-side runtime confirmation remains HOLD (owner-operated cold resume demonstrated). Final fresh Val25 and historical Val18 micro tree IoU were 0.5760 and 0.6147; fresh Val25 peaked at 0.6459 at the measured Step350, with subsequent recall/area reduction. No practical accuracy or controlled D5 improvement claim. The performance review is complete; prioritize broad use of eligible cached CC BY data (4,608 tile pairs located, not all QA-verified), preserving grouped splits and holdouts. No new run or processing authorization. Formal R1 remains 0/150 HOLD; GSI and commercial/production suitability unverified.
+
+See [2026-11-30 project review](docs/PROJECT_REVIEW_20261130.md), [Current State](docs/CURRENT_STATE.md), [Next Roadmap](docs/ROADMAP_NEXT.md) and [Issue #100](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/100). Earlier dated sections below are historical, not current instructions.
+
+## Historical checkpoint — 2026-11-26 D5 research milestone and D6-B preparation
 
 **A major exploratory milestone has been reached:** the frozen v5 SatlasPretrain SwinB + FPN + 2-class SEGMENT run `d5-v5-main280-01` completed **280 GPU updates**, and its Step280 checkpoint was subsequently hash-pinned and recovered on GEEKOM-A6 **CPU**. Some original-source validation images show spatially meaningful tree-canopy extraction rather than the all-background historical Step20 behavior. This establishes **initial learning feasibility**, not practical model accuracy or a numerically controlled improvement over the previous experiment.
 

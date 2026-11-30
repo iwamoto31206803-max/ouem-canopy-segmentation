@@ -1,8 +1,22 @@
 # OUEM Canopy Segmentation — Current State
 
-As of **2026-11-26**, this file first records the latest D5 research-learning and evidence-durability milestone and the D6-B training preparation. The dated 2026-11-18 and earlier sections below are retained **as historical snapshots**, not current execution instructions. Every new data change, GPU training campaign and formal gate still requires a distinct decision.
+As of **2026-11-30**, the D6 research execution, archival, technical audit, performance review and cached-data inventory are complete on the reported evidence. See [project review](PROJECT_REVIEW_20261130.md) and [Issue #100](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/100). Earlier dated sections are historical snapshots, not current execution instructions. Every new data change, GPU training campaign and formal gate still requires a distinct decision.
 
-## 2026-11-26 current checkpoint — D5 Step280 recovered, D6-B preparation
+## 2026-11-30 current checkpoint
+
+| Track | Result | Boundary |
+| --- | --- | --- |
+| D6-A | A5 175 Train / 25 fresh Val, K=1, 224px, 600 TIFFs; historical Val18 separate | Research-only objective eligibility, not Formal R1 |
+| D6-B | Run `d6-a5-main700-01` at `7202b0d8018a93a5a296030bd355ed580be8968d`, 700 updates, four reported sessions, 3 restore links and 700 fixed update logs audited | Owner-operated distinct GPU sessions demonstrated; independent provider confirmation HOLD; no GPU replay/bitwise-equivalence claim |
+| Preservation | Ten sealed records independent Drive readback reported; GEEKOM/HDD each 789 files / 4,809,350,392 bytes verified; technical and performance derivatives separately preserved | No automatic cleanup; retain all boundaries, v5 and Step280 |
+| Performance | Fresh Val25 micro IoU 0.6459 at Step350 and 0.5760 at Step700; Historical Val18 Step700 0.6147; increasingly conservative positive predictions | Exploratory, not causal data-effect or Japan accuracy; no additional D6 performance analysis |
+| Cached fixed CC BY v1 | 4,608 TIFF/PNG pairs located (Train 3341/384 groups; Val 828/102; isolated Test 439/55); Train 3090 without A1 record | Filename/size inventory only, not all-byte QA/admission; separate 464 other-license tiles out of scope |
+| Next | Plan broader eligible cached tile/group use, preserve grouped split and protected evaluation; retain baseline model | No dataset size, update count, new processing or GPU run yet approved |
+| Formal acceptance | R1 0/150 HOLD, GT54 deferred/unverified; GSI target-domain, commercial and production suitability unverified | Charter M1/M2 gates unchanged; revisit lightweight real-GSI check |
+
+The original runtime JSON and Session C marker/time were not recovered. A/B owner reports and D notebook evidence support the actual cold-resume demonstration; missing provider-side evidence is explicitly retained as HOLD. Do not require retraining solely for this gap. Next approved run should retain preflight and reset evidence. See the [review](PROJECT_REVIEW_20261130.md) for precise evidence boundaries and references.
+
+## Historical checkpoint — 2026-11-26 D5 Step280 recovered, D6-B preparation
 
 | Track | Latest verified or reported result | Status boundary |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 # D6 planning baseline — deterministic preprocessing and restartable GPU operations
 
 **Date:** 2026-11-21 (JST)  
-**State:** D6-A complete, D6-B local preparation ready for review. Use the [D6-B segmented training runbook](implementation/D6B_SEGMENTED_TRAINING.md). [Issue #100](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/100). This document retains the earlier design context. GPU execution, data transfer, expenditures and Formal R1 promotion require their own decisions.
+**State (2026-11-30):** D6-A complete; D6-B executed, archived and reviewed on reported evidence. Independent provider-side runtime confirmation remains HOLD. See the [D6 review](PROJECT_REVIEW_20261130.md) for actual results and proposed next scope; the dated preparation statements below are historical. Use the [D6-B segmented training runbook](implementation/D6B_SEGMENTED_TRAINING.md). [Issue #100](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/100). This document retains the earlier design context. GPU execution, data transfer, expenditures and Formal R1 promotion require their own decisions.
 **Authority:** [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md), [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md); for actual execution status use [Current State](CURRENT_STATE.md). D6-A/B are **research workstream names**, not changes to the Charter's D0–D5 acceptance gates.
 
 ## 1. Motivation and immutable starting point

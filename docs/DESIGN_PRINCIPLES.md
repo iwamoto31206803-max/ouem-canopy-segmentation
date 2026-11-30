@@ -1,6 +1,6 @@
 # Design Principles — OUEM Canopy Segmentation
 
-**Status:** 2026-11-01 design-principles baseline; the original decision-stage wording is preserved below. For the present D5 Step280 initial-learning milestone, completed fixed-Val18 archive and unchanged Formal R1 HOLD, read [Current State](CURRENT_STATE.md). D6-A/B proposals in the [D6 plan](D6_PREPROCESSING_GPU_OPERATIONS_PLAN.md) extend reproducibility and bounded GPU operational practice **without approving a new experiment or changing acceptance gates**.  
+**Status:** 2026-11-01 design-principles baseline; the original decision-stage wording is preserved below. For the current D6 research execution, audit, data inventory and unchanged Formal R1 HOLD, read [Current State](CURRENT_STATE.md) and the [2026-11-30 review](PROJECT_REVIEW_20261130.md). The historical [D6 plan](D6_PREPROCESSING_GPU_OPERATIONS_PLAN.md) extends reproducibility and bounded GPU operational practice **without approving a new experiment or changing acceptance gates**.  
 **Authority:** [Project Charter](PROJECT_CHARTER.md) defines purpose, scope, success and phases; [ADR: Satlas-first](decisions/ADR_20261101_SATLAS_FIRST.md) records the new engineering direction. Historical `EXPERIMENT_PLAN.md` and earlier research records cannot override this approved direction once merged.
 
 ## Mission and boundaries

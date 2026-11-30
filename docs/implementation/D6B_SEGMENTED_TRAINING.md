@@ -2,7 +2,9 @@
 
 [Issue #100](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/100) defines the milestone. This PR prepares code and local inputs. Actual cloud transfers and training require the owner's separate approval of the run plan, operating limits and provider.
 
-## Proposed frozen experiment
+**Execution update (2026-11-30):** The owner-approved run was executed at merged revision `7202b0d8018a93a5a296030bd355ed580be8968d`, completing 700 updates, ten independently read-back records and durable GEEKOM/HDD archives. See [project review](../PROJECT_REVIEW_20261130.md) and [Issue #100](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/100) for the audited results and runtime-evidence HOLD. The proposal and its pre-merge pins below are historical; do not use those pins as the executed lineage. For subsequent approved runs, persist runtime/preflight and observed reset evidence before releasing scratch. No new execution authorization or code change here.
+
+## Proposed frozen experiment (historical)
 
 | Item | Proposal |
 | --- | --- |
