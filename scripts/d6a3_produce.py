@@ -24,6 +24,8 @@ from r1_dataset import safe_path
 PLAN = 'd6-research-plan-v1'
 SCHEMA = 'd6-research-manifest-v1'
 RECEIPT = 'd6-research-source-v1'
+D7_SHARD_PLAN = 'd7-multitile-shard-plan-v1'
+D7_SHARD = 'd7-multitile-shard-v1'
 MARKER = b'D6-A3-1 SYNTHETIC FIXTURE\n'
 AUTH = {'MATCHED_EXTERNAL_EXPECTED_SHA256', 'SOURCE_AUTHENTICITY_NOT_EXTERNALLY_VERIFIED'}
 PRODUCTS = {'rgb.tif': ('uint8', 3), 'canopy_fraction.tif': ('float32', 1), 'canopy_mask.tif': ('uint8', 1)}
@@ -346,9 +348,12 @@ def publish(plan, pin, root, output, inputs, *, resume=False, guard=None, hook=l
     need(output.parent.is_dir() and shutil.disk_usage(output.parent).free>=
          limits['output_bytes']+limits.get('free_bytes',0), 'DISK_HEADROOM')
     peak_allocated=0
+    multitile=False
     if real:
         from d6a32_gate import SHARD
-        shard=pinned(plan,pin)['schema']==SHARD
+        schema=pinned(plan,pin)['schema']
+        multitile=schema==D7_SHARD_PLAN
+        shard=schema==SHARD or multitile
     else:
         shard=False
     file_limit=5*len(sources)+4 if shard else 24
@@ -421,7 +426,7 @@ def publish(plan, pin, root, output, inputs, *, resume=False, guard=None, hook=l
                     hook('source_published')
                 check_storage()
                 receipts.append(ref)
-        manifest=dict(schema=SCHEMA,plan_sha256=pin,source_receipts=receipts,
+        manifest=dict(schema=D7_SHARD if multitile else SCHEMA,plan_sha256=pin,source_receipts=receipts,
                       eligible_ids={r:[s['image_id'] for s in sources if s['split']==r] for r in ('train','val')})
         if real:
             manifest.update(mode='real-shard' if shard else 'real-pilot', source_generation=qa.GENERATION)
