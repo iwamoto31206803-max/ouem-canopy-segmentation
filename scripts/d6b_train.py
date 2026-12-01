@@ -13,7 +13,7 @@ import torch
 
 from d6a3_produce import canonical, identifier, need, pinned, plain, write_new
 from d6a_research_qa import sha, strict_json
-from d6b_bundle import read_bundle
+from d6b_bundle import D7_SCHEMA, read_bundle
 import d6b_relay as relay
 from m1_4_bounded_overfit import finite_parameters, fingerprint
 from m1_6_colab_gpu_smoke import cuda_memory
@@ -25,6 +25,11 @@ from research_val18_recovery import verified_load
 
 KIND='OUEM_D6_SEGMENTED_V1'
 PLAN='ouem-d6-run-v1'
+D7_KIND='OUEM_D7_SEGMENTED_V1'
+D7_PLAN='ouem-d7-run-v1'
+D7_CYCLE=1648
+D7_TOTAL=4*D7_CYCLE
+D7_CADENCE=D7_CYCLE//2
 REPO=Path(__file__).resolve().parents[1]
 
 
@@ -46,7 +51,14 @@ def make_binding(spec, bundle_pin, data, historical, *, run_id, total, save_ever
          'Invalid run/cadence; evaluation must fall on checkpoint multiples')
     schedule=make_plan(data,seed=0,steps=total)
     schedule['historical_val']=historical.entries
-    binding=dict(schema=PLAN,kind=KIND,run_id=run_id,commit=spec['commit'],
+    d7=spec.get('schema')==D7_SCHEMA
+    if d7:
+        train_ids={i for i,r in data.samples.items() if r['split']=='train'}
+        need((total,save_every,eval_every)==(D7_TOTAL,D7_CADENCE,D7_CADENCE)
+             and len(train_ids)==D7_CYCLE and len(schedule['val'])==25 and len(historical.entries)==18
+             and all({r['image_id'] for r in schedule['train'][i:i+D7_CYCLE]}==train_ids
+                     for i in range(0,D7_TOTAL,D7_CYCLE)),'Fixed D7 schedule or cohort mismatch')
+    binding=dict(schema=D7_PLAN if d7 else PLAN,kind=D7_KIND if d7 else KIND,run_id=run_id,commit=spec['commit'],
                  bundle_sha256=bundle_pin,initializer_sha256=spec['initializer_sha256'],
                  training_data=data.identity,historical_val=historical.identity,
                  schedule_sha256=identifier(schedule),
@@ -78,7 +90,7 @@ def state_pins(model,optimizer,random_state):
 
 def snapshot(model,optimizer,device,binding,schedule,session,environment,parent,step):
     model_state,optim_state,random_state=model.state_dict(),optimizer.state_dict(),rng(device)
-    return dict(kind=KIND,binding=binding,schedule=schedule,completed=step,
+    return dict(kind=binding['kind'],binding=binding,schedule=schedule,completed=step,
                 next_item=next_item(schedule,step),session=session,environment=environment,parent=parent,
                 model=model_state,optimizer=optim_state,rng=random_state,
                 fingerprints=state_pins(model_state,optim_state,random_state))
@@ -97,7 +109,7 @@ def checked_restore(folder,pin,binding,schedule,session,environment,model,optimi
     path=folder/'checkpoint.pth'
     state=verified_load(path,member['sha256'],member['size'],torch)
     step=state['completed']
-    need(state['kind']==KIND and state['binding']==binding and state['schedule']==schedule
+    need(state['kind']==binding['kind'] and state['binding']==binding and state['schedule']==schedule
          and type(step) is int and 0<step<=len(schedule['train']) and state['next_item']==next_item(schedule,step)
          and state['session']==details['session'] and step==details['completed']
          and state['parent']==details['parent'] and state['environment']==details['environment'],

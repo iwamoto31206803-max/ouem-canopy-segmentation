@@ -25,7 +25,7 @@ class StochasticToy(ToyModel):
 
 
 @pytest.fixture
-def run(tmp_path):
+def run(tmp_path,request):
     previous=torch.get_num_threads()
     torch.set_num_threads(1)
     samples={i:dict(image_id=i,split='train' if i<3 else 'val',oam_id=str(i),grid={'shape':[230,230]})
@@ -41,6 +41,8 @@ def run(tmp_path):
                                identity={'dataset_id':'old-synthetic'},patch=patch)
     binding,schedule=train.make_binding(dict(commit='1'*40,initializer_sha256='e'*64),'8'*64,data,historical,
                                         run_id='synthetic',total=4,save_every=2,eval_every=4)
+    if getattr(request,'param',False):
+        binding.update(schema=train.D7_PLAN,kind=train.D7_KIND)
     env={'software':{'torch':'test'},'device':'cpu'}
 
     def segment(name,updates,**kwargs):
@@ -58,8 +60,9 @@ def checkpoint(tmp_path,session,result):
     return tmp_path/('relay-'+session)/ref['name'],ref['receipt_sha256']
 
 
+@pytest.mark.parametrize('run',[False,True],ids=['d6','d7'],indirect=True)
 def test_cold_relocated_round_trip_matches_continuous_cpu(run,tmp_path):
-    segment,_,schedule=run
+    segment,binding,schedule=run
     continuous=segment('whole',4)
     first=segment('first',1)
     address,pin=checkpoint(tmp_path,'first',first)
@@ -78,6 +81,7 @@ def test_cold_relocated_round_trip_matches_continuous_cpu(run,tmp_path):
         return verified_load(folder/'checkpoint.pth',ref['sha256'],ref['size'],torch)
     assert state('second',second)['fingerprints']==state('whole',continuous)['fingerprints']
     assert state('second',second)['next_item'] is None
+    assert state('second',second)['kind']==binding['kind']
     final,final_pin=checkpoint(tmp_path,'second',second)
     init_pin=first['published'][0]['receipt_sha256']
     comp=train.compare_cohorts(tmp_path/'relay-first/evaluation-0000',init_pin,final,final_pin)
@@ -108,7 +112,7 @@ def test_expired_budget_avoids_updates(run):
     assert all(r['kind']!='checkpoint' for r in result['published'])
 
 
-@pytest.mark.parametrize('names',[['../escape'],['a','A'],['C:/other']])
+@pytest.mark.parametrize('names',[['../escape'],['a','A'],['C:/other'],['a/x','A/y'],['a','a/x'],['COM1.txt']])
 def test_archive_rejects_unsafe_members(names,tmp_path):
     archive=tmp_path/'bad.zip'
     with ZipFile(archive,'w') as z:
@@ -117,6 +121,35 @@ def test_archive_rejects_unsafe_members(names,tmp_path):
     with pytest.raises(ValueError,match='Unsafe'):
         bundle.unpack(archive,bundle.sha(archive),tmp_path/'out')
     assert not (tmp_path/'out').exists()
+
+
+def test_d7_bundle_caps_and_fixed_schedule(tmp_path,monkeypatch):
+    from d6a3_produce import canonical
+    from types import SimpleNamespace
+
+    archive=tmp_path/'sized.zip'
+    with ZipFile(archive,'w') as z:
+        z.writestr('bundle.json',canonical(dict(schema=bundle.D7_SCHEMA,files={'x':{'size':1}})))
+        z.writestr('x','x')
+    monkeypatch.setattr(bundle,'D7_LIMIT',32)
+    with pytest.raises(ValueError, match='capacity'):
+        bundle.unpack(archive,bundle.sha(archive),tmp_path/'output')
+    assert not (tmp_path/'output').exists()
+
+    data=SimpleNamespace(identity={'dataset_id':bundle.D7_ID},samples={
+        i:dict(oam_id=str(i//8),split='train' if i<=1648 else 'val',grid={'shape':[226,226]})
+        for i in range(1,1674)},crop_positions={i:[(1,1)] for i in range(1,1674)})
+    historical=SimpleNamespace(entries=[{'image_id':i} for i in range(18)],identity={'dataset_id':'historical'})
+    spec=dict(schema=bundle.D7_SCHEMA,commit='1'*40,initializer_sha256='2'*64)
+    args=dict(run_id='d7',total=6592,save_every=824,eval_every=824)
+    binding,schedule=train.make_binding(spec,'3'*64,data,historical,**args)
+    assert (binding['schema'],binding['kind'])==(train.D7_PLAN,train.D7_KIND)
+    for start in range(0,6592,1648):
+        assert sorted(row['image_id'] for row in schedule['train'][start:start+1648])==list(range(1,1649))
+    assert all(row['crop_xywh']==[1,1,224,224] for row in schedule['train'])
+    assert len(canonical(schedule))<8*1024**2
+    with pytest.raises(ValueError,match='Fixed D7 schedule'):
+        train.make_binding(spec,'3'*64,data,historical,**dict(args,total=6591))
 
 
 def test_interrupted_update_preserves_prior_relay(run,tmp_path,monkeypatch):

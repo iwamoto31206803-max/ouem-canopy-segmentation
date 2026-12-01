@@ -8,7 +8,9 @@ import d6a32_gate as gate
 import d6a3_guard
 import d6a3_produce as producer
 from d6a4 import SOURCE_FIELDS, aggregate_document
+import d6b_bundle as bundle
 import d7a2_multitile as d7
+from test_research_data import pilot as historical_fixture
 
 
 def test_frozen_recipe_binds_hash_basis_and_rejects_hold(fake_real):
@@ -33,7 +35,7 @@ def test_frozen_recipe_binds_hash_basis_and_rejects_hold(fake_real):
 
 
 @pytest.mark.parametrize('synthetic', [(320, 8)], indirect=True)
-def test_composed_multitile_products_and_resume(fake_real, monkeypatch):
+def test_composed_multitile_products_and_resume(fake_real, historical_fixture, monkeypatch):
     plan, write, (base, root, evidence, out), _ = fake_real
     monkeypatch.setattr(d6a3_guard, 'allocated_bytes', lambda p: p.stat().st_size)
     parent_rows = [{k: r[k] for k in SOURCE_FIELDS} for r in plan['sources'][:4]]
@@ -138,6 +140,56 @@ def test_composed_multitile_products_and_resume(fake_real, monkeypatch):
                                                    *parent_rows[1:]]), d7.locations)
     assert {p: d7.qa.sha(p) for p in original} == original
     product = next(Path(refs[0]['path']).rglob('rgb.tif'))
+    original_product = product.read_bytes()
     product.write_bytes(b'corrupt')
     with pytest.raises(ValueError, match='PRODUCT_INTEGRITY_FAIL'):
         reader.patch(new[0], 'train')
+
+    # Re-encode no products: restore the fixture bytes to test portable reuse.
+    product.write_bytes(original_product)
+    check_portable(out/'manifest.json', result, pin['sha256'], parent['sha256'],
+                   base, pilot, historical_fixture, monkeypatch)
+
+
+def check_portable(manifest, result, roster_pin, parent_pin, base, pilot, historical, monkeypatch):
+    history_root, plan, reviews = historical
+    v5 = base.parent/'v5'
+    v5.mkdir()
+    history_root.rename(v5/'dataset-v5')
+    val = [r for r in plan['samples'] if r['split']=='val']
+    for row in val:
+        for pin in row['products'].values():
+            src=v5/'dataset-v5'/pin['path']
+            dst=src.parent/'crop-10-20'/src.name
+            dst.parent.mkdir(exist_ok=True)
+            src.rename(dst)
+            pin['path']=dst.relative_to(v5/'dataset-v5').as_posix()
+    reviews['samples'] = [dict(image_id=r['image_id'],crop_xywh=r['crop_xywh'],
+                               decision='CLEAR_FOR_EXPLORATION') for r in val]
+
+    def write(path, obj):
+        path.write_bytes(producer.canonical(obj))
+        return d7.qa.sha(path)
+
+    plan_pin = write(v5/'dataset-v5/crop_plan.json',plan)
+    review_pin = write(v5/'research_review.json',reviews)
+    candidates_pin = write(v5/'candidates.json',{})
+    freeze_pin = write(v5/'dataset_freeze_v5.json',dict(identity=dict(
+        crop_plan_sha256=plan_pin,research_review_sha256=review_pin,candidate_manifest_sha256=candidates_pin)))
+    for name,pin in (('PLAN',plan_pin),('REVIEW',review_pin),('CANDIDATES',candidates_pin)):
+        monkeypatch.setattr(bundle.d5,name,pin)
+    monkeypatch.setattr(bundle.d5,'VAL',[r['image_id'] for r in val])
+    monkeypatch.setattr(bundle,'V5_PINS',dict(zip(bundle.V5_PINS,(plan_pin,review_pin,candidates_pin,freeze_pin))))
+    for key,value in dict(D7_SHA=result['manifest_sha256'],D7_ID=result['generation_id'],D7_ROSTER_SHA=roster_pin,
+                          A5_SHA=parent_pin,D7_TRAIN=4,D7_FRESH=2,D7_GROUPS=2).items():
+        monkeypatch.setattr(bundle,key,value)
+    zip_path = base.parent/'portable.zip'
+    packed = bundle.pack(None,v5,zip_path,'1'*40,d7=manifest)
+    # The frozen original paths in the controls cannot resolve at readback.
+    for original in (base,pilot,manifest.parent,v5):
+        original.rename(original.with_name('relocated-'+original.name))
+    output=base.parent/'portable'
+    restored=bundle.unpack(zip_path,packed['archive_sha256'],output)
+    assert restored['identity']['dataset_id']==result['generation_id']
+    assert (restored['train'],restored['val'],restored['historical_val'])==(4,2,len(val))
+    assert len(list(output.rglob('*.tif')))==3*(6+len(val))
