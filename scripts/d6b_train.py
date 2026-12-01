@@ -1,6 +1,7 @@
 """D6 segmented FP32 training. CLI requires one GPU; tests inject a CPU model."""
 import argparse
 import math
+import os
 import platform
 import random
 import re
@@ -167,6 +168,7 @@ def run_segment(data,historical,binding,schedule,model_factory,device,environmen
     pending=output/'pending'
     pending.mkdir()
     last=completed
+    d7=binding['kind']==D7_KIND
 
     def resource():
         if device=='cuda':
@@ -205,6 +207,14 @@ def run_segment(data,historical,binding,schedule,model_factory,device,environmen
 
     def commit(step):
         resource()
+        if d7:
+            with (pending/'updates.jsonl').open('r+b') as log:
+                for line,item in zip(log,schedule['train'][last:step],strict=True):
+                    record=strict_json(line)
+                    need(line.endswith(b'\n') and record.keys()==item.keys()|{'loss','seconds','memory'}
+                         and all(record[k]==v for k,v in item.items()),
+                         'D7 update log does not match checkpoint interval')
+                os.fsync(log.fileno())
         state=snapshot(model,optimizer,device,binding,schedule,session,environment,parent,step)
         _checkpoint(pending/'checkpoint.pth',state)
         json_new(pending/'boundary.json',dict(completed=step,next_item=next_item(schedule,step),
@@ -234,7 +244,12 @@ def run_segment(data,historical,binding,schedule,model_factory,device,environmen
             before=clock()
             loss=d5.update(model,optimizer,x.to(device),y.to(device))
             completed=item['step']
-            json_new(pending/f'update-{completed:04d}.json',dict(item,loss=loss,seconds=clock()-before,memory=resource()))
+            record=dict(item,loss=loss,seconds=clock()-before,memory=resource())
+            if d7:
+                with (pending/'updates.jsonl').open('ab') as log:
+                    log.write(canonical(record))
+            else:
+                json_new(pending/f'update-{completed:04d}.json',record)
             if completed==limit or completed%binding['config']['eval_every']==0:
                 evaluate(completed)
             if completed==limit or completed%binding['config']['save_every']==0:

@@ -1,3 +1,5 @@
+import json
+import math
 import random
 from pathlib import Path
 import shutil
@@ -60,6 +62,32 @@ def checkpoint(tmp_path,session,result):
     return tmp_path/('relay-'+session)/ref['name'],ref['receipt_sha256']
 
 
+def committed_updates(tmp_path,session,result,kind):
+    intervals=[]
+    for ref in result['published']:
+        folder=tmp_path/('relay-'+session)/ref['name']
+        receipt=relay.verify(folder,ref['receipt_sha256'])
+        logs=sorted(folder.glob('update-*.json'))
+        jsonl=folder/'updates.jsonl'
+        if ref['kind']!='checkpoint':
+            assert not logs and not jsonl.exists()
+            continue
+        assert receipt['details']['completed']==ref['step']
+        if kind==train.D7_KIND:
+            assert not logs and 'updates.jsonl' in receipt['files']
+            with jsonl.open('rb') as handle:
+                records=[json.loads(line) for line in handle]
+        else:
+            assert not jsonl.exists()
+            records=[json.loads(path.read_bytes()) for path in logs]
+        intervals.append(records)
+    return intervals
+
+
+def update_item(record):
+    return {key:record[key] for key in ('step','image_id','oam_id','crop_xywh')}
+
+
 @pytest.mark.parametrize('run',[False,True],ids=['d6','d7'],indirect=True)
 def test_cold_relocated_round_trip_matches_continuous_cpu(run,tmp_path):
     segment,binding,schedule=run
@@ -72,9 +100,24 @@ def test_cold_relocated_round_trip_matches_continuous_cpu(run,tmp_path):
     second=segment('second',3,resume=readback,receipt_sha=pin)
     assert second['parent']['completed']==1 and second['parent']['receipt_sha256']==pin
     assert second['status']==continuous['status']=='RUN_COMPLETE'
-    logs=sorted(int(p.stem[-4:]) for name in ('first','second') for p in
-                (tmp_path/('relay-'+name)).rglob('update-*.json'))
-    assert logs==[r['step'] for r in schedule['train']]
+    segmented=(committed_updates(tmp_path,'first',first,binding['kind'])
+               +committed_updates(tmp_path,'second',second,binding['kind']))
+    uninterrupted=committed_updates(tmp_path,'whole',continuous,binding['kind'])
+    assert [[r['step'] for r in interval] for interval in segmented]==[[1],[2],[3,4]]
+    assert [[r['step'] for r in interval] for interval in uninterrupted]==[[1,2],[3,4]]
+    split_records=[r for interval in segmented for r in interval]
+    whole_records=[r for interval in uninterrupted for r in interval]
+    assert [update_item(r) for r in split_records]==schedule['train']
+    for split,whole in zip(split_records,whole_records,strict=True):
+        for row in (split,whole):
+            assert set(row)==set(update_item(row))|{'loss','seconds','memory'}
+            assert math.isfinite(row['loss']) and row['seconds']>=0 and row['memory']=={}
+        assert {**split,'seconds':whole['seconds']}==whole
+    if binding['kind']==train.D7_KIND:
+        with (readback/'updates.jsonl').open('ab') as log:
+            log.write(b'\n')
+        with pytest.raises(ValueError,match='SHA'):
+            relay.verify(readback,pin)
     def state(name,result):
         folder,pin=checkpoint(tmp_path,name,result)
         ref=relay.verify(folder,pin)['files']['checkpoint.pth']
@@ -152,14 +195,15 @@ def test_d7_bundle_caps_and_fixed_schedule(tmp_path,monkeypatch):
         train.make_binding(spec,'3'*64,data,historical,**dict(args,total=6591))
 
 
+@pytest.mark.parametrize('run',[False,True],ids=['d6','d7'],indirect=True)
 def test_interrupted_update_preserves_prior_relay(run,tmp_path,monkeypatch):
-    segment,_,_=run
+    segment,binding,schedule=run
     original=train.d5.update
     count=0
     def update(*args):
         nonlocal count
         count+=1
-        if count==3:
+        if count==4:
             raise RuntimeError('interrupted update')
         return original(*args)
     monkeypatch.setattr(train.d5,'update',update)
@@ -169,6 +213,31 @@ def test_interrupted_update_preserves_prior_relay(run,tmp_path,monkeypatch):
     pin=bundle.sha(previous/'receipt.json')
     assert relay.verify(previous,pin)['details']['completed']==2
     assert not (previous.parent/'checkpoint-0004').exists()
+    if binding['kind']==train.D7_KIND:
+        pending=tmp_path/'local-interrupted/pending/updates.jsonl'
+        assert [update_item(json.loads(line)) for line in pending.read_bytes().splitlines()]==schedule['train'][2:3]
+        assert [update_item(json.loads(line)) for line in (previous/'updates.jsonl').read_bytes().splitlines()]==schedule['train'][:2]
     monkeypatch.setattr(train.d5,'update',original)
-    assert segment('recovered',2,resume=previous,receipt_sha=pin)['completed']==4
+    recovered=segment('recovered',2,resume=previous,receipt_sha=pin)
+    assert recovered['completed']==4
+    assert [[update_item(r) for r in interval] for interval in
+            committed_updates(tmp_path,'recovered',recovered,binding['kind'])]==[schedule['train'][2:]]
     assert bundle.sha(previous/'receipt.json')==pin
+
+
+@pytest.mark.parametrize('run',[True],ids=['d7'],indirect=True)
+def test_d7_checkpoint_refuses_missing_update(run,tmp_path,monkeypatch):
+    segment,_,_=run
+    original=train.d5.update
+    path=tmp_path/'local-gap/pending/updates.jsonl'
+
+    def update(*args):
+        if path.exists():
+            path.write_bytes(b'')
+        return original(*args)
+
+    monkeypatch.setattr(train.d5,'update',update)
+    with pytest.raises(ValueError,match='D7 update log'):
+        segment('gap',2)
+    assert not list((tmp_path/'relay-gap').glob('checkpoint-*'))
+    assert path.exists() and (path.parents[1]/'error.json').exists()
