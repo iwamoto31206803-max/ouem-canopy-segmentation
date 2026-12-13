@@ -1,8 +1,21 @@
 # OUEM Canopy Segmentation — Next Roadmap
 
-Revision **2026-11-30** — D6 execution, preservation and analysis reviewed; next resource-expansion design proposed. This roadmap remains subordinate to the [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md) and [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md). The Charter's M1/M2/D0–D5 scope remains in force; D6-A/B here name *research workstreams*, not new formal acceptance gates.
+Revision **2026-12-13** — D7 closeout and next research direction. The [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md) and [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md) govern scope. D6 and D7 are research workstreams within those boundaries. See [Current State](CURRENT_STATE.md) and the [D7 project review](PROJECT_REVIEW_20261213.md) for evidence and disposition.
 
-## Current work order — eligible cached-data expansion design (2026-11-30)
+## Proposed work order after D7
+
+| Order | Work | Decision or check |
+| --- | --- | --- |
+| 1 | Review the D7 package and owner disposition of #126 and dormant issues. Keep the original Step6592 plan, four checkpoints, two-medium archive and failed/diagnostic evidence as provenance. | Independently review the Draft PR and confirm the partial-run closeout. |
+| 2 | If commissioned, implement and execute the bounded [GSI pilot](GSI_R3_PILOT_PROPOSAL.md) in GEEKOM CPU before new GPU training or dataset expansion. Check the imagery source, rights, grid and archive pins first. Compare Step2472/3296 and the Step700 baseline on the common scene data. | Owner decides the pilot scope, minimal acquisition and execution. Report qualitative transfer observations and spatial/technical checks. |
+| 3 | Revisit concrete failures observed in the pilot, such as omitted small crowns, fragmented canopy, shadows, roofs or mosaic seams. Check whether the input or spatial handoff explains the example before proposing a model or data change. | Independent review interprets evidence. Broader coverage, a CHMv2 diagnostic or a targeted new experiment needs a specific question. |
+| 4 | Revisit source-domain data expansion and GPU work only when the evidence warrants it. Size any follow-up data selection around distinct groups, protected splits and a specified failure mode. The frozen D7 campaign has already used all eligible Train tiles under its rules. | Owner approves any revised eligibility, new scientific setup and training budget. Scope an isolated GPU environment and an independently reviewed environment-transition design in that next training plan. |
+
+For future training design, carry forward the #128/#129 lessons: retain fresh-runtime and loader/binary evidence, authenticate the parent and resolve attempt state before large transfers, fail closed on software mismatch, and keep bounded child logs. Decide compatible-environment evidence and scientific comparability before a transition. [Operational closeout](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/128#issuecomment-7666791945) [PR #129](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/pull/129)
+
+Formal R1 remains **0/150 HOLD**. Keep GT54 and official Test protected. Formal M1/M2 acceptance, GSI accuracy, commercial clearance and production deployment remain separate decisions. The roadmap authorizes no experiment or acquisition.
+
+## Historical work order — eligible cached-data expansion design (2026-11-30)
 
 [D6 review](PROJECT_REVIEW_20261130.md): 700 updates completed on the frozen 175 Train / 25 fresh Val A5 and separate Val18 across four reported sessions. Ten sealed records read back, GEEKOM/HDD archives and fixed update/restore/metric audit passed on reported evidence. Independent provider runtime confirmation HOLD; preserve this limitation. Further D6 performance diagnostics are stopped. No accuracy gate and no selection of Step350 or Step700 as final deployment model.
 

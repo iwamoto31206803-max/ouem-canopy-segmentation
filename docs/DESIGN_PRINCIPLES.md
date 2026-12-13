@@ -1,7 +1,27 @@
 # Design Principles — OUEM Canopy Segmentation
 
-**Status:** 2026-11-01 design-principles baseline; the original decision-stage wording is preserved below. For the current D6 research execution, audit, data inventory and unchanged Formal R1 HOLD, read [Current State](CURRENT_STATE.md) and the [2026-11-30 review](PROJECT_REVIEW_20261130.md). The historical [D6 plan](D6_PREPROCESSING_GPU_OPERATIONS_PLAN.md) extends reproducibility and bounded GPU operational practice **without approving a new experiment or changing acceptance gates**.  
+**Status:** The collaboration policy below adapts OUEM's development principles as of 2026-12-13. The original 2026-11-01 engineering baseline is preserved under Mission and boundaries and the subsequent sections. See [Current State](CURRENT_STATE.md) for execution status and the [historical D6 plan](D6_PREPROCESSING_GPU_OPERATIONS_PLAN.md) for bounded GPU operations.
+
 **Authority:** [Project Charter](PROJECT_CHARTER.md) defines purpose, scope, success and phases; [ADR: Satlas-first](decisions/ADR_20261101_SATLAS_FIRST.md) records the new engineering direction. Historical `EXPERIMENT_PLAN.md` and earlier research records cannot override this approved direction once merged.
+
+## Development collaboration — 2026-12-13
+
+The project applies OUEM's six [Development Principles](https://github.com/iwamoto31206803-max/open-urban-environment-model/blob/main/docs/OUEM_Development_Principles_v0.1.md) to canopy segmentation. [AGENTS.md](../AGENTS.md) implements the day-to-day guidance from the [OUEM agent instructions](https://github.com/iwamoto31206803-max/open-urban-environment-model/blob/main/AGENTS.md) using this repository's environments and tests.
+
+1. **Purpose and evidence.** Prioritize practical 2D RGB canopy inference for OUEM. Match each claim to its evidence, from code and technical feasibility through qualitative observations to formal acceptance.
+2. **Exploration and stabilization.** Keep trials bounded. Generalize supported logic and verify it as real usage establishes the need.
+3. **Minimum sufficient complexity.** Reuse working code, environments and records. Add the smallest change that resolves the task while preserving required scientific, reproducibility and validation safeguards.
+4. **Clear boundaries and reuse.** Keep model and inference semantics here, and imagery acquisition, spatial orchestration and integration with OUEM. Identify the owner, entry point and checks of any new capability. See the [handoff](OUEM_HANDOFF.md).
+5. **Reproducibility and controlled change.** Record code, actual environment, inputs, spatial transforms, conditions and results at the resolution needed for the claim. Maintain existing rights, data contracts, protected evaluation boundaries and safeguards.
+6. **Maintainable knowledge.** Update owning references and keep README and Current State useful as entry points. Link specifications, implementation and evidence, preserving dated snapshots. Reassess the workflow as review quality, reliability and tool capabilities change.
+
+| Role | Responsibility |
+| --- | --- |
+| User | Goals, priorities, consequential scientific and contract decisions, acceptance, access and external-action approvals. |
+| ChatGPT | Overall design, research and options, independent review and interpretation of evidence. |
+| Codex | Investigation, technical proposals and detailed design, implementation, tests, authorized experiments, ordinary problem solving, documentation and Draft PRs. |
+
+Delegate coherent objectives with scope, resource limits and completion criteria. Codex proceeds autonomously inside those bounds, fixes routine failures and uses proportionate verification. Material uncertainty or a failed required condition blocks the dependent step. An experiment can end with a documented limitation or partial result. The user decides consequential changes, including scientific assumptions, formal contracts, acceptance, major dependencies and significant architecture. Independent review evaluates the actual evidence before merge. This collaboration policy grants no experiment execution authorization.
 
 ## Mission and boundaries
 
