@@ -387,13 +387,14 @@ def check_raster(path, transform, dtype, nodata):
 def compare_site(city, folder, prepared, predictions):
     scene = prepared/city
     manifest = read_json(scene/'scene.json')
-    _, valid_input, original = read_input(scene, city)
+    input_rgb, valid_input, original = read_input(scene, city)
     transform = original @ Affine.translation(56, 56)
     require(Affine(*manifest['cropped_transform']) == transform, 'Cropped affine binding mismatch')
     aoi = aoi_pixels(SITES[city], transform)
     rgb_bands, rgb_valid = check_raster(scene/'rgb.tif', transform, 'uint8', None)
-    require(rgb_bands.shape[0] == 3 and np.array_equal(rgb_valid, valid_input[56:-56, 56:-56]),
-            'Cropped RGB validity differs from the inference input')
+    require(np.array_equal(rgb_bands, input_rgb[56:-56, 56:-56].transpose(2, 0, 1))
+            and np.array_equal(rgb_valid, valid_input[56:-56, 56:-56]),
+            'Cropped RGB or its validity differs from the inference input')
     for file in ('rgb.tif', 'r3_aoi.geojson'):
         require(digest(scene/file) == manifest['files'][file], f'Prepared {file} hash mismatch')
     geometry = read_json(scene/'r3_aoi.geojson')['features'][0]['geometry']
@@ -422,6 +423,8 @@ def compare_site(city, folder, prepared, predictions):
         v, vv = check_raster(paths/'validity.tif', transform, 'uint8', None)
         c, vc = check_raster(paths/'coverage.tif', transform, 'uint8', None)
         s, vs = check_raster(paths/'overlap_range.tif', transform, 'float32', -9999.0)
+        require(all(value.shape == (1, 560, 560) for value in (p, m, v, c, s)),
+                'Prediction rasters must be single-band')
         p, m, v, c, s = (value[0] for value in (p, m, v, c, s))
         require(vv.all() and vc.all() and np.array_equal(vp, vm)
                 and np.array_equal(v, vp) and np.array_equal(vp, rgb_valid & (c > 0))

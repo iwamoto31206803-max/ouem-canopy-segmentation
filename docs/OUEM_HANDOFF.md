@@ -7,6 +7,8 @@ This repository owns RGB segmentation model research, training, metrics, provena
 
 The [Komae/Kunitachi GSI pilot proposal](GSI_R3_PILOT_PROPOSAL.md) specifies the exchange for two bounded scenes. A spatially referenced RGB scene and validity manifest feed a CPU inference driver. Predictions retain the input grid, with a recorded crop and local GIS readback. The pilot would use OUEM's existing R3 footprints and follow the same responsibilities as eventual integration. The proposal requires a separate execution decision.
 
+The [Issue #132 pilot record](implementation/GSI_R3_PILOT.md) shows this exchange with both R3 footprints and three archived candidates. The private QGIS projects retain the RGB, AOI, probability and mask layers on the same spatial grid. Wider orchestration, downstream integration and formal acceptance require their own evidence.
+
 ## Model package requirements
 - Architecture, model and checkpoint revision, checksum, dependency versions, seed, experiment ID and training config.
 - Dataset and annotation lineage, split grouping, source hashes, evaluation and license restrictions.

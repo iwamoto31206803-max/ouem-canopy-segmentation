@@ -1,13 +1,13 @@
 # OUEM Canopy Segmentation — Current State
 
-As of **2026-12-13**, D7-A1/A2 are complete and the owner has ended D7-B at Step3296. See the [D7 closeout review](PROJECT_REVIEW_20261213.md), [Issue #130](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/130) and [Next Roadmap](ROADMAP_NEXT.md). Earlier snapshots preserve the evidence and decisions of their dates.
+As of **2026-12-13**, D7-A1/A2 are complete, the owner has ended D7-B at Step3296, and the Komae/Kunitachi GSI CPU pilot has run on three archived checkpoints. See the [D7 closeout review](PROJECT_REVIEW_20261213.md), [GSI pilot record](implementation/GSI_R3_PILOT.md) and [Next Roadmap](ROADMAP_NEXT.md). Earlier snapshots preserve the evidence and decisions of their dates.
 
 | Track | Current state |
 | --- | --- |
 | D7 dataset | A1 reviewed 3,341 cached Train tiles. A2 has 1,648 research-eligible Train patches (227 groups) and 25 reused Fresh Val patches. Historical Val18 stays separate. |
 | D7 run | **Administratively stopped at 3296/6592** (two of four cycles, Sessions A–D). Exact historical Colab software recovery failed. The original plan, binding and partial-run evidence stand. Successful FINALIZE is absent. |
 | Candidates and preservation | Step2472 had the highest observed micro Tree IoU on both fixed validation cohorts. Step3296 is the last verified point. Preserve all four checkpoints, both archives, and E failure/diagnostic evidence. The [closeout review](PROJECT_REVIEW_20261213.md) records the new spot checks and previously accepted CPU restore evidence. |
-| Next work | Decide whether to implement and execute the [Komae/Kunitachi CPU pilot](GSI_R3_PILOT_PROPOSAL.md), including minimal GSI RGB acquisition. The present scope covers design and review. |
+| GSI pilot | All 150 windows completed across both sites and three candidates. The output grids, QGIS layers and registered overlays passed the technical checks. Step3296 showed smaller and more fragmented predictions than Step2472 on these scenes. Begin follow-up with the observed disagreement crops and independent review. |
 | Formal acceptance | **Formal R1 0/150 HOLD**. Official Test and GT54 protected. Practical GSI accuracy, commercial clearance and production acceptance are unverified. The [Charter](PROJECT_CHARTER.md) governs the M1/M2 boundaries. |
 
 ## Historical checkpoint — 2026-11-30 D6 review

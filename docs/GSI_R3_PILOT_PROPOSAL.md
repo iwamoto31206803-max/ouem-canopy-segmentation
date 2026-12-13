@@ -1,5 +1,7 @@
 # GSI RGB canopy pilot — Komae and Kunitachi
 
+The [Issue #132 execution and readback record](implementation/GSI_R3_PILOT.md) documents the completed pilot. The approved design below preserves the pre-run decisions.
+
 **Proposal for owner decision.** Compare D7 Step2472 and Step3296 against D6 Step700 on the same local CPU inputs. Use the OUEM R3 footprints and enough surrounding imagery to inspect crown omissions, seams and false positives near buildings and shadows. Acquisition, implementation and inference require separate authorization. The result would inform the next research decision under the [Charter](PROJECT_CHARTER.md), with formal M1/M2 acceptance, GT54, accuracy and deployment outside this trial.
 
 ## Available evidence and coverage gap
