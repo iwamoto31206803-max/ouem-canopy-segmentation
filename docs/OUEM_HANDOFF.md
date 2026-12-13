@@ -5,6 +5,8 @@ Status: requirements, not a frozen API or validated model package.
 ## Responsibilities
 This repository owns RGB segmentation model research, training, metrics, provenance, and reproducible inference settings. OUEM owns geospatial image acquisition, CRS and GSD handling, wide-area tiling, mask georeferencing, polygonization, CHM integration, simplified 3D canopy and environmental evaluation.
 
+The [Komae/Kunitachi GSI pilot proposal](GSI_R3_PILOT_PROPOSAL.md) specifies the exchange for two bounded scenes. A spatially referenced RGB scene and validity manifest feed a CPU inference driver. Predictions retain the input grid, with a recorded crop and local GIS readback. The pilot would use OUEM's existing R3 footprints and follow the same responsibilities as eventual integration. The proposal requires a separate execution decision.
+
 ## Model package requirements
 - Architecture, model and checkpoint revision, checksum, dependency versions, seed, experiment ID and training config.
 - Dataset and annotation lineage, split grouping, source hashes, evaluation and license restrictions.

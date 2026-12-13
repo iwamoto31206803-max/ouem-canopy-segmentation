@@ -4,7 +4,13 @@ Engineering repository for a practical **RGB tree-canopy semantic-segmentation c
 
 **Goal:** Use Japanese GSI aerial RGB imagery at approximately 0.5–0.6 m/ground pixel to produce usable 2D tree-canopy masks for OUEM's simplified 3D canopy, shade/heat and landscape workflows. The priority is a maintainable, reproducible implementation with documented rights and limitations—not a state-of-the-art benchmark or individual-tree delineation.
 
-## Current state — 2026-11-30 D6 research execution and review
+## Current state — 2026-12-13 D7 closeout
+
+D7-B completed **3,296 of 6,592 scheduled updates** on 1,648 fixed Train patches in 227 source groups. The owner stopped the run after four Colab segments because the historical software environment could not be recovered. Step3296 is the last verified checkpoint. Step2472 had the highest observed micro Tree IoU on both fixed validation cohorts and is a candidate for the next qualitative check. The formal R1 dataset remains **0/150 HOLD**, and GSI, commercial and production acceptance remain open.
+
+The next proposed work is a bounded GEEKOM CPU comparison of archived checkpoints using GSI aerial RGB at OUEM's Komae and Kunitachi R3 footprints. Both sites need verified image coverage before inference. The [Current State](docs/CURRENT_STATE.md) links the [D7 review](docs/PROJECT_REVIEW_20261213.md), [pilot proposal](docs/GSI_R3_PILOT_PROPOSAL.md) and [next roadmap](docs/ROADMAP_NEXT.md). See the [development instructions](AGENTS.md) for the OUEM collaboration principles as applied to this repository. Execution requires a separate decision.
+
+## Historical checkpoint — 2026-11-30 D6 research execution and review
 
 The D6-B run `d6-a5-main700-01` completed 700 optimizer updates on A5 (175 Train groups/patches, 25 fresh Val; historical Val18 separate), across four reported Colab sessions. All ten sealed records passed owner-operated independent Drive readback; GEEKOM/HDD archives and the 700-update/three-restore lineage audit passed on reported local evidence. Independent provider-side runtime confirmation remains HOLD (owner-operated cold resume demonstrated). Final fresh Val25 and historical Val18 micro tree IoU were 0.5760 and 0.6147; fresh Val25 peaked at 0.6459 at the measured Step350, with subsequent recall/area reduction. No practical accuracy or controlled D5 improvement claim. The performance review is complete; prioritize broad use of eligible cached CC BY data (4,608 tile pairs located, not all QA-verified), preserving grouped splits and holdouts. No new run or processing authorization. Formal R1 remains 0/150 HOLD; GSI and commercial/production suitability unverified.
 
@@ -64,7 +70,7 @@ The [2026-11-07 Project Review](docs/PROJECT_REVIEW_20261107.md) preserves this 
 
 ## Where to find the authoritative information
 
-- **Requirements and responsibilities:** [Project Charter](docs/PROJECT_CHARTER.md), [Design Principles](docs/DESIGN_PRINCIPLES.md), [Satlas-first ADR](docs/decisions/ADR_20261101_SATLAS_FIRST.md), [OUEM handoff](docs/OUEM_HANDOFF.md).
+- **Requirements, responsibilities and development:** [Project Charter](docs/PROJECT_CHARTER.md), [Design Principles](docs/DESIGN_PRINCIPLES.md), [Satlas-first ADR](docs/decisions/ADR_20261101_SATLAS_FIRST.md), [OUEM handoff](docs/OUEM_HANDOFF.md), [AGENTS.md](AGENTS.md).
 - **Executable code:** `scripts/` (one bounded operation per stage); corresponding offline/unit checks in `tests/`.
 - **Implementation results:** `docs/implementation/` (stage-specific methods, inputs, hashes, observed results and limits).
 - **Environment:** [Windows CPU setup](docs/development/WINDOWS_CPU_SETUP.md) and its [observed package snapshot](docs/development/M1_1_CPU_ENVIRONMENT.txt). The setup document records **M1-1-era observations**; its historical “pending” entries should be read alongside the later M1-2 through M1-5A results above.
@@ -76,12 +82,13 @@ The charter and design documents retain their original decision-stage wording as
 
 The core work is **already scripted**, but there is **not yet one general end-to-end download/prepare/train command**. Earlier scripts deliberately target bounded inputs; avoid treating them as unrestricted pipelines for all 4,608 images.
 
-The M1-6 recipe below preserves its legacy 661/1972 input scope. Linked G1-B/G2/G3-A stage procedures preserve their Zenodo10 Train7/Val3 lineage. The historical v5 GPU bridge was implemented and executed in D5; its original-source run, restored Step280 assessment and archival evidence are recorded in the D5-B2 record. D6 scaling is separately proposed, not yet implemented.
+The M1-6 recipe below preserves its legacy 661/1972 input scope. Linked G1-B/G2/G3-A stage procedures preserve their Zenodo10 Train7/Val3 lineage. The D5-B2 record covers the historical v5 run and Step280 CPU recovery. D6 and D7 added the guarded data readers and segmented training route described in their stage records. The GSI pilot remains a proposal.
 
 | Operation | Existing implementation | Notes |
 | --- | --- | --- |
 | Research patch supply | `scripts/research_patches.py`, `scripts/research_data.py` | Frozen v5 source/label processing; exact output hashes and research-only reviews; D6-A cross-PC equivalence not yet tested |
 | Research v5 bounded GPU training / CPU reconstruction | `scripts/research_cuda.py`, `scripts/research_val18_recovery.py` | Original D5 280-update T4 training; Step280 CPU fixed-Val18 reconstruction and private remote evidence readback PASS; see D5-B2 record |
+| D7 fixed data preparation and segmented training | `scripts/d7a1_train_qa.py`, `scripts/d7a2_multitile.py`, `scripts/d6b_bundle.py`, `scripts/d6b_train.py` | See the [D7 review](docs/PROJECT_REVIEW_20261213.md) for accepted data products, partial run and archive evidence |
 | Source-balanced research schedule / CPU training core | `scripts/r2_train.py` | `make_plan` supports research supply, `train` enforces CPU FP32 |
 | Bounded original-data acquisition and label QA | `scripts/m1_2a_data_qa.py`, `scripts/m1_2b_overlay_qa.py` | Initial two records; enforce rights and label checks |
 | Geospatial geometry and ~0.50 m data-pair generation | `scripts/m1_2d_geometry_audit.py`, `scripts/m1_2d_prepare_pairs.py` | Current pair preparation is limited to approved IDs 661/1972 |

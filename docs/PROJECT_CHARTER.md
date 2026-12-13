@@ -1,6 +1,6 @@
 # Project Charter — OUEM Canopy Segmentation
 
-**Status:** 2026-11-01 **decision-stage v0.2 charter baseline**, retained as the project's scope, authority and engineering/OUEM acceptance principles. The original D0–D5 and M1/M2 gate descriptions below are **not a current execution ledger**; for what has actually been demonstrated see [Current State](CURRENT_STATE.md) and the [2026-11-21 D5-B2 record](implementation/D5B2B_STEP280_VAL18_RECOVERY_RECORD.md). The D6-A/B research workstreams were subsequently executed and reviewed ([2026-11-30 project review](PROJECT_REVIEW_20261130.md)); they do not change charter acceptance gates. Initial canopy-associated learning has been observed but **practical accuracy, formal R1 and commercial deployment have not been approved**.
+**Status:** 2026-11-01 **decision-stage v0.2 charter baseline**. This charter owns the project's scope, authority and engineering/OUEM acceptance principles. The D0–D5 and M1/M2 gates below govern later decisions. Execution evidence is in [Current State](CURRENT_STATE.md), the [D5-B2 record](implementation/D5B2B_STEP280_VAL18_RECOVERY_RECORD.md), the [D6 review](PROJECT_REVIEW_20261130.md) and the [D7 closeout](PROJECT_REVIEW_20261213.md). Initial canopy-associated learning has been observed. **Practical accuracy, formal R1 and commercial deployment remain unapproved.**
 
 ## 1. Why this project exists
 
