@@ -1,0 +1,13 @@
+{
+  "contract": "ouem-canopy-patch-v1",
+  "model_version": "poc-v0.1",
+  "checkpoint": {
+    "run_id": "d7-a2-main6592-01",
+    "step": 2472,
+    "receipt_sha256": "9708339513fda01c71f1583ceda9e455a583b0ec2136e6dd257554eb95fbe33e",
+    "sha256": "dd9c9d423c2bbb41b9d38a6340cfa69127a1d279b4255e0f05a5594b46546833",
+    "size": 1066829711,
+    "binding_sha256": "929b6dda77f9e8c89ecbdc604c8aa2778784433ddf37faa4fcea2318596d1bae"
+  },
+  "model_fingerprint": "f7dfbeccba2d940667528c4e96c82d410ae0ac8350359cdbd49bdd912dc6ba90"
+}
