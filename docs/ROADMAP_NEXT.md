@@ -2,7 +2,9 @@
 
 Revision **2026-12-13** — D7 closeout and next research direction. The [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md) and [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md) govern scope. D6 and D7 are research workstreams within those boundaries. See [Current State](CURRENT_STATE.md) and the [D7 project review](PROJECT_REVIEW_20261213.md) for evidence and disposition.
 
-## Proposed work order after D7
+The [Komae/Kunitachi pilot](implementation/GSI_R3_PILOT.md) completed the scoped GSI execution in step 2 below. Review the disagreements on small crowns, connected canopy and shadow/roof boundaries before commissioning wider coverage, training or tuning. The #126 administrative disposition remains for the owner.
+
+## Work order established at D7 closeout
 
 | Order | Work | Decision or check |
 | --- | --- | --- |

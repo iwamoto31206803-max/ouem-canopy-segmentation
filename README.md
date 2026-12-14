@@ -8,7 +8,7 @@ Engineering repository for a practical **RGB tree-canopy semantic-segmentation c
 
 D7-B completed **3,296 of 6,592 scheduled updates** on 1,648 fixed Train patches in 227 source groups. The owner stopped the run after four Colab segments because the historical software environment could not be recovered. Step3296 is the last verified checkpoint. Step2472 had the highest observed micro Tree IoU on both fixed validation cohorts and is a candidate for the next qualitative check. The formal R1 dataset remains **0/150 HOLD**, and GSI, commercial and production acceptance remain open.
 
-The next proposed work is a bounded GEEKOM CPU comparison of archived checkpoints using GSI aerial RGB at OUEM's Komae and Kunitachi R3 footprints. Both sites need verified image coverage before inference. The [Current State](docs/CURRENT_STATE.md) links the [D7 review](docs/PROJECT_REVIEW_20261213.md), [pilot proposal](docs/GSI_R3_PILOT_PROPOSAL.md) and [next roadmap](docs/ROADMAP_NEXT.md). See the [development instructions](AGENTS.md) for the OUEM collaboration principles as applied to this repository. Execution requires a separate decision.
+The bounded GEEKOM CPU comparison ran three archived checkpoints on the Komae and Kunitachi R3 footprints, with shared spatial inputs and QGIS readback. The [pilot record](docs/implementation/GSI_R3_PILOT.md) includes observations and commands. The [Current State](docs/CURRENT_STATE.md) links the [D7 review](docs/PROJECT_REVIEW_20261213.md) and [next roadmap](docs/ROADMAP_NEXT.md). See the [development instructions](AGENTS.md) for the OUEM collaboration principles applied here.
 
 ## Historical checkpoint — 2026-11-30 D6 research execution and review
 
