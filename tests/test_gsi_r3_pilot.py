@@ -2,14 +2,19 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import rasterio
 import torch
 from rasterio.transform import Affine
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
+import canopy_cpu_inference
 from canopy_cpu_inference import infer_scene, new_model, predict_patch
-from gsi_r3_pilot import SITES, aoi_pixels, bilinear_rgb, covering_tiles, scene_bounds, write_tif
+from gsi_r3_pilot import (
+    SITES, aoi_pixels, bilinear_rgb, covering_tiles, read_candidate_run, read_json,
+    run_candidate, scene_bounds, write_json, write_tif,
+)
 from m1_4_bounded_overfit import fingerprint
 
 
@@ -86,3 +91,45 @@ def test_spatial_grid_and_internal_gdal_mask(tmp_path):
             assert source.xy(1, 0) == (west+28.25, north-28.75)
             np.testing.assert_array_equal(source.dataset_mask() == 255, valid)
         assert not path.with_suffix('.tif.msk').exists()
+
+
+def test_run_rejects_swapped_complete_d7_pins_before_loading(tmp_path, monkeypatch):
+    def pin(step, marker):
+        return dict(folder=f'checkpoint-{step}', run_id='d7-a2-main6592-01', step=step,
+                    binding_sha256='a'*64, receipt_sha256=marker*64, sha256=marker*63+'d',
+                    size=1066829711)
+
+    def unexpected_load(*_):
+        pytest.fail('Checkpoint loader was called for a swapped candidate')
+
+    monkeypatch.setattr(canopy_cpu_inference, 'checkpoint_model', unexpected_load)
+    pins = tmp_path/'pins.json'
+    write_json(pins, {'d7-2472': pin(3296, 'b'), 'd7-3296': pin(2472, 'c')})
+    for candidate, expected_step in [('d7-2472', 2472), ('d7-3296', 3296)]:
+        output = tmp_path/candidate
+        assert run_candidate(tmp_path/'prepared', output, pins, candidate) == 1
+        record = read_json(output/'run.json')
+        assert record['status'] == 'HOLD' and record['first_window'] is None
+        assert f'expected d7-a2-main6592-01 step {expected_step}' in record['failure']
+
+
+@pytest.mark.parametrize('candidate,run_id,step', [
+    ('d7-2472', 'd7-a2-main6592-01', 2472),
+    ('d7-3296', 'd7-a2-main6592-01', 3296),
+    ('d6-0700', 'd6-a5-main700-01', 700),
+])
+def test_comparison_accepts_bound_candidate_record(tmp_path, candidate, run_id, step):
+    record = dict(candidate=candidate, checkpoint=dict(run_id=run_id, step=step), sites={})
+    write_json(tmp_path/'run.json', record)
+    assert read_candidate_run(tmp_path, candidate) == record
+
+
+@pytest.mark.parametrize('record_label,run_id,step,error', [
+    ('d7-3296', 'd7-a2-main6592-01', 2472, 'candidate label mismatch'),
+    ('d7-2472', 'd7-a2-main6592-01', 3296, 'Checkpoint identity mismatch'),
+    ('d7-2472', 'd6-a5-main700-01', 2472, 'Checkpoint identity mismatch'),
+])
+def test_comparison_rejects_mislabeled_run(tmp_path, record_label, run_id, step, error):
+    write_json(tmp_path/'run.json', dict(candidate=record_label, checkpoint=dict(run_id=run_id, step=step)))
+    with pytest.raises(ValueError, match=error):
+        read_candidate_run(tmp_path, 'd7-2472')

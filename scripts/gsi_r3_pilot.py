@@ -37,7 +37,11 @@ CRS = 'EPSG:6677'
 WEB_CRS = 'EPSG:3857'
 SIDE = 672
 GIB = 1024**3
-CANDIDATES = ('d7-2472', 'd7-3296', 'd6-0700')
+CANDIDATES = {
+    'd7-2472': ('d7-a2-main6592-01', 2472),
+    'd7-3296': ('d7-a2-main6592-01', 3296),
+    'd6-0700': ('d6-a5-main700-01', 700),
+}
 
 
 def require(condition, message):
@@ -293,6 +297,20 @@ def read_input(folder, city):
         return src.read().transpose(1, 2, 0), src.dataset_mask() == 255, transform
 
 
+def require_candidate_checkpoint(candidate, pin):
+    run_id, step = CANDIDATES[candidate]
+    require(isinstance(pin, dict) and pin.get('run_id') == run_id
+            and type(pin.get('step')) is int and pin['step'] == step,
+            f'Checkpoint identity mismatch for {candidate}: expected {run_id} step {step}')
+
+
+def read_candidate_run(root, candidate):
+    record = read_json(root/'run.json')
+    require(record['candidate'] == candidate, f'Run record candidate label mismatch for {candidate}')
+    require_candidate_checkpoint(candidate, record['checkpoint'])
+    return record
+
+
 def run_candidate(prepared, output, pins, candidate):
     from importlib.metadata import version
 
@@ -311,12 +329,13 @@ def run_candidate(prepared, output, pins, candidate):
                                                      'rasterio', 'pyproj', 'Pillow')},
                   code=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip())
     try:
+        private = read_json(pins)[candidate]
+        require_candidate_checkpoint(candidate, private)
         require(torch.version.cuda is None, 'Expected the recorded CPU-only Torch environment')
         require(available_memory() >= 4*GIB and shutil.disk_usage(output).free >= GIB,
                 'Less than 4 GiB available RAM or 1 GiB output space')
         torch.set_num_threads(4)
         torch.set_num_interop_threads(1)
-        private = read_json(pins)[candidate]
         pin = {key: value for key, value in private.items() if key != 'folder'}
         result['checkpoint'] = pin
         start_load = time.perf_counter()
@@ -384,7 +403,7 @@ def check_raster(path, transform, dtype, nodata):
         return src.read(), src.dataset_mask() == 255
 
 
-def compare_site(city, folder, prepared, predictions):
+def readback_site(city, prepared, predictions):
     scene = prepared/city
     manifest = read_json(scene/'scene.json')
     input_rgb, valid_input, original = read_input(scene, city)
@@ -412,7 +431,7 @@ def compare_site(city, folder, prepared, predictions):
         if not (root/city).is_dir():
             require(candidate == 'd6-0700', f'Required D7 result missing for {city}')
             continue
-        info = read_json(root/'run.json')['sites'][city]
+        info = read_candidate_run(root, candidate)['sites'][city]
         require(info['status'] == 'PASS' and info['scene_sha256'] == digest(scene/'scene.json'),
                 'Candidate scene identity mismatch')
         paths = root/city
@@ -446,9 +465,16 @@ def compare_site(city, folder, prepared, predictions):
                                    positive_pixels=int(positive.sum()), aoi_positive_pixels=int(positive[aoi].sum()),
                                    count_histogram=np.bincount(c.ravel(), minlength=5).tolist(),
                                    overlap_range_p95=float(np.quantile(s[vs], 0.95)) if vs.any() else None)
+    report = dict(status='PASS', site=city, transform=list(transform)[:6],
+                  aoi_rows_columns=[[r.start,r.stop] for r in aoi], models=observed)
+    return report, panels, aoi
+
+
+def compare_site(city, folder, prepared, predictions):
+    report, panels, aoi = readback_site(city, prepared, predictions)
     folder.mkdir()
     for name, crop, scale in [('overview', np.s_[:, :], 1), ('aoi', aoi, 2)]:
-        height, width = (value*scale for value in rgb[crop].shape[:2])
+        height, width = (value*scale for value in panels['RGB'][crop].shape[:2])
         sheet = Image.new('RGB', (width*len(panels), height+43), 'white')
         draw = ImageDraw.Draw(sheet)
         for i, (label, image) in enumerate(panels.items()):
@@ -461,9 +487,7 @@ def compare_site(city, folder, prepared, predictions):
         draw.text((6, height+27), f'{city}  |  GSI seamlessphoto (processed)  |  EPSG:6677  |  0.50 m source grid',
                   fill='black')
         sheet.save(folder/f'{name}.png')
-    return dict(status='PASS', site=city, transform=list(transform)[:6],
-                aoi_rows_columns=[[r.start,r.stop] for r in aoi], models=observed,
-                contact_sheets={p.name: digest(p) for p in folder.iterdir()})
+    return dict(**report, contact_sheets={p.name: digest(p) for p in folder.iterdir()})
 
 
 def main():
