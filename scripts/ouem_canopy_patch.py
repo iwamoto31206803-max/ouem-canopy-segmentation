@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 from canopy_cpu_inference import PATCH, checkpoint_model, predict_patch
-from d6a3_produce import need
+from d6a3_produce import identifier, need
 from m1_4_bounded_overfit import fingerprint
 
 CONTRACT = 'ouem-canopy-patch-v1'
@@ -75,11 +75,10 @@ def verify_golden(reference, probability, mask):
 def run_patch(model_path, archive, output, payload, reference=None):
     started = time.perf_counter()
     need(not output.exists(), 'Use a fresh output directory')
-    raw_spec = model_path.read_bytes()
-    spec = read_model(raw_spec)
+    spec = read_model(model_path.read_bytes())
     rgb, valid = read_patch(payload)
     rgb_sha = hashlib.sha256(rgb.tobytes()).hexdigest()
-    spec_sha = hashlib.sha256(raw_spec).hexdigest()
+    spec_sha = identifier(spec)
     if reference is not None:
         need(reference['model_manifest_sha256'] == spec_sha and reference['rgb_sha256'] == rgb_sha,
              'Golden model manifest or RGB differs from the reference')

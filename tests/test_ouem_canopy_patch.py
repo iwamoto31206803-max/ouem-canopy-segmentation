@@ -11,6 +11,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO/'scripts'))
 
 import ouem_canopy_patch as patch
+from d6a3_produce import identifier
 
 MANIFEST = REPO/'config/ouem_canopy_poc_v0.1.json'
 
@@ -83,3 +84,24 @@ def test_valid_file_exchange_mask_and_provenance(tmp_path, monkeypatch):
     assert record['input_sha256'] == hashlib.sha256(payload).hexdigest()
     assert record['output_sha256'] == hashlib.sha256((output/'prediction.npz').read_bytes()).hexdigest()
     assert record['model'] == spec
+    assert record['model_manifest_sha256'] == identifier(spec)
+
+
+def test_golden_fixture_pins_and_tolerance():
+    ref = json.loads((MANIFEST.parent/'ouem_canopy_poc_v0.1_golden.json').read_bytes())
+    spec = patch.read_model(MANIFEST.read_bytes())
+    assert ref['model_manifest_sha256'] == identifier(spec)
+    assert ref['model_manifest_sha256'] == identifier(patch.read_model(json.dumps(spec, indent=4)))
+    rgb, _ = patch.read_patch(patch.synthetic_patch())
+    assert ref['rgb_sha256'] == hashlib.sha256(rgb.tobytes()).hexdigest()
+    mask = np.zeros((224, 224), dtype=np.uint8)
+    probability = np.zeros((2, 224, 224), dtype=np.float32)
+    for probe in ref['canopy_samples']:
+        probability[1, probe['row'], probe['col']] = probe['score'] + ref['probability_atol']/2
+    patch.verify_golden(ref, probability, mask)
+    mask[0, 0] = 1
+    with pytest.raises(ValueError, match='Golden binary mask'):
+        patch.verify_golden(ref, probability, mask)
+    probability[1, 0, 0] += ref['probability_atol']
+    with pytest.raises(ValueError, match='Golden probability'):
+        patch.verify_golden(ref, probability, mask)

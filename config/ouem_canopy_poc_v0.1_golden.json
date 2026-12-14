@@ -1,0 +1,15 @@
+{
+  "model_manifest_sha256": "abde4d4d91f79582943728a105c61ae75f0e967327971d875c263ccc15ddb0d4",
+  "rgb_sha256": "e947a73adba1055542a9897c3263faa4bfb80fba7e806e6f202ffd41df70ec90",
+  "probability_atol": 0.0001,
+  "mask_sha256": "6182ba8a831d4fd5a1e469cd7bbb745b23b455feadb8ba253e060b8250109906",
+  "canopy_samples": [
+    {"row": 0, "col": 0, "score": 0.1039360240},
+    {"row": 32, "col": 38, "score": 0.0011926175},
+    {"row": 70, "col": 156, "score": 0.0001030900},
+    {"row": 82, "col": 166, "score": 0.0005392084},
+    {"row": 112, "col": 112, "score": 0.0011314783},
+    {"row": 167, "col": 222, "score": 0.0009254977},
+    {"row": 223, "col": 223, "score": 0.0952574983}
+  ]
+}
