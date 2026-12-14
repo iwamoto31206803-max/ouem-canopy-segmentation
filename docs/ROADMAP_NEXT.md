@@ -1,10 +1,10 @@
 # OUEM Canopy Segmentation — Next Roadmap
 
-Revision **2026-12-14** — D8 research and OUEM R5-E handoff. The [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md) and [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md) govern scope. See [Current State](CURRENT_STATE.md) for issue closeouts and the [D7 project review](PROJECT_REVIEW_20261213.md) for the dated evidence.
+Revision **2026-12-14** — D8 research and OUEM R5-E follow-up. The [Project Charter](PROJECT_CHARTER.md), [Design Principles](DESIGN_PRINCIPLES.md) and [Satlas-first ADR](decisions/ADR_20261101_SATLAS_FIRST.md) govern scope. See [Current State](CURRENT_STATE.md) for issue closeouts and the [D7 project review](PROJECT_REVIEW_20261213.md) for the dated evidence.
 
 ## Parallel work after the GSI pilot — 2026-12-14
 
-- **OUEM 3D canopy.** OUEM accepted the saved Step2472 rasters for bounded horizontal technical use on both R3 grids. OUEM owns the separate vertical point-cloud/CHMv2 and 3D research work. Keep the [PoC v0.1 handoff](OUEM_HANDOFF.md) and references frozen.
+- **OUEM 3D canopy.** After the provider closed #134 on handoff readiness, OUEM accepted the saved Step2472 rasters as horizontal evidence for same-owner private noncommercial research on both R3 grids. OUEM owns the separate vertical point-cloud/CHMv2 and 3D research work. Keep the PoC v0.1 reference frozen. [OUEM handoff and acceptance](OUEM_HANDOFF.md)
 - **Segmentation research.** [D8-A](D8_RESEARCH_DESIGN.md) proposes holding data, architecture and loss fixed for a constant-versus-decaying LR experiment from the same Step2472 weights. The recommended first task after independent review and owner approval is D8-B CPU/synthetic preparation. A pinned-profile GPU smoke and the matched experiment require separate approval. Later data, model and exchange changes have their own decision gates.
 
 ## Historical work order established at D7 closeout

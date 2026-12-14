@@ -1,6 +1,9 @@
 # OUEM model handoff
 
-**PoC v0.1** packages D7 Step2472 for bounded, same-owner internal research. OUEM R5-E independently accepted the existing saved probability, mask and validity products for horizontal integration on the two Komae/Kunitachi R3 grids. The review requested no provider correction and selected no 1 m occupancy threshold. Preserve v0.1 and its [runnable patch contract](implementation/OUEM_CANOPY_POC_V01.md) as the immutable reference. [OUEM independent acceptance](https://github.com/iwamoto31206803-max/open-urban-environment-model/issues/288#issuecomment-7691103408) · [Provider closeout](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/134#issuecomment-7693885195)
+**PoC v0.1** packages D7 Step2472 for same-owner private noncommercial research. Preserve v0.1 and its [runnable patch contract](implementation/OUEM_CANOPY_POC_V01.md) as the immutable reference.
+
+1. On 2026-12-14 JST, the provider closed #134 on handoff readiness following the merge of PR #135. [Provider-side closeout](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/134#issuecomment-7687703684)
+2. Later that day, OUEM independently accepted the saved Step2472 probability, mask and validity rasters as technically eligible horizontal evidence for same-owner private noncommercial research on the two Komae/Kunitachi R3 grids. The provider recorded this acceptance as a follow-up on the closed #134. OUEM requested no provider correction and selected no 1 m occupancy threshold. Deployment of the model or CPU CLI requires its own review. [OUEM #288 independent acceptance](https://github.com/iwamoto31206803-max/open-urban-environment-model/issues/288#issuecomment-7691103408) · [Provider follow-up](https://github.com/iwamoto31206803-max/ouem-canopy-segmentation/issues/134#issuecomment-7693885195)
 
 ## Responsibilities
 This repository owns RGB segmentation model research, training, metrics, provenance, and reproducible inference settings. OUEM owns geospatial image acquisition, CRS and GSD handling, wide-area tiling, mask georeferencing, polygonization, CHM integration, simplified 3D canopy and environmental evaluation.
