@@ -1,6 +1,6 @@
 # OUEM Canopy Segmentation — Current State
 
-As of **2026-12-14**, D7-B is closed at Step3296, the Komae/Kunitachi GSI CPU pilot is technically accepted, and OUEM has independently accepted the existing PoC v0.1 Step2472 R3 rasters for limited internal research integration. Segmentation and OUEM 3D research proceed in parallel. See the [D8-A research design](D8_RESEARCH_DESIGN.md) and [Next Roadmap](ROADMAP_NEXT.md). Earlier snapshots preserve the evidence and decisions of their dates.
+As of **2026-12-18**, D7-B is closed at Step3296, the Komae/Kunitachi GSI CPU pilot is technically accepted, and OUEM has independently accepted the existing PoC v0.1 Step2472 R3 rasters for limited internal research integration. Segmentation and OUEM 3D research proceed in parallel. See the [D8-A research design](D8_RESEARCH_DESIGN.md) and [Next Roadmap](ROADMAP_NEXT.md). Earlier snapshots preserve the evidence and decisions of their dates.
 
 | Track | Current state |
 | --- | --- |
@@ -9,7 +9,7 @@ As of **2026-12-14**, D7-B is closed at Step3296, the Komae/Kunitachi GSI CPU pi
 | Candidates and preservation | Step2472 had the highest observed micro Tree IoU on both fixed validation cohorts. Step3296 is the last verified point. Preserve all four checkpoints, both archives, and E failure/diagnostic evidence. The [closeout review](PROJECT_REVIEW_20261213.md) records the new spot checks and previously accepted CPU restore evidence. |
 | GSI pilot | All 150 windows completed across both sites and three candidates. The output grids, QGIS layers and registered overlays passed the technical checks. Step3296 showed smaller and more fragmented predictions than Step2472 on these scenes. The [GSI pilot record](implementation/GSI_R3_PILOT.md) owns the historical comparison. |
 | Internal OUEM handoff | [PoC v0.1](implementation/OUEM_CANOPY_POC_V01.md) pins Step2472 and provides an offline CPU patch interface. After provider-side completion, OUEM R5-E accepted the saved Step2472 rasters as horizontal evidence for same-owner private noncommercial research at the two R3 sites. Keep the version, contract and reference products immutable. Step3296 and D6 Step700 remain research references. See the [OUEM handoff](OUEM_HANDOFF.md). |
-| Segmentation research | [D8-A](D8_RESEARCH_DESIGN.md) proposes a matched two-arm warm-start LR test. Independent review and separate owner approval precede synthetic D8-B implementation, GPU smoke and any real training. |
+| Segmentation research | The reviewed [D8-A](D8_RESEARCH_DESIGN.md) design uses a matched two-arm warm-start LR test. [D8-B CPU/synthetic preparation](implementation/D8B_SYNTHETIC_PREPARATION.md) is prepared for independent review. The disposable GPU smoke and the real matched run each require separate owner approval. |
 | Formal acceptance | **Formal R1 0/150 HOLD**. Official Test and GT54 protected. Practical GSI accuracy, commercial clearance and production acceptance are unverified. The [Charter](PROJECT_CHARTER.md) governs the M1/M2 boundaries. |
 
 | Closed issue | Disposition |
