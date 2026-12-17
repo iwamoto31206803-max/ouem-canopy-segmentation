@@ -333,6 +333,20 @@ def test_compare_cli_keeps_sealed_inputs_read_only(campaign, tmp_path, monkeypat
     assert strict_json(output.read_bytes())['triage']['status'] == 'INCOMPLETE'
 
 
+def test_plan_cli_rejects_wrong_bundle_before_reader(tmp_path, monkeypatch):
+    bundle = tmp_path/'bundle'
+    bundle.mkdir()
+    control = bundle/'bundle.json'
+    d8.legacy.json_new(control, {'schema': 'ouem-d6-input-v1'})
+    monkeypatch.setattr(d8.legacy, 'git', lambda *args: '3'*40 if args[0] == 'rev-parse' else '')
+    monkeypatch.setattr(d8, 'read_bundle', lambda *_: pytest.fail('D6 bundle was opened'))
+    monkeypatch.setattr(sys, 'argv', ['d8b_train', 'plan', '--approved-real-inputs',
+                        '--bundle', str(bundle), '--bundle-sha256', sha(control),
+                        '--campaign', str(tmp_path/'campaign'), '--run-a', 'arm-a', '--run-b', 'arm-b'])
+    with pytest.raises(ValueError, match='requires the frozen D7 bundle'):
+        d8.main()
+
+
 def test_actual_lr_logs_for_full_matched_schedule(tmp_path, monkeypatch):
     data = synthetic_data(1648, 25, 227)
     val = historical(data)

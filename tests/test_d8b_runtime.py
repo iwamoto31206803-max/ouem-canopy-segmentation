@@ -13,7 +13,7 @@ import d8b_runtime as runtime
 
 def test_wheel_lock_checks():
     versions = runtime.locked_versions()
-    assert len(versions) == 52
+    assert len(versions) == 51
     assert versions['torch'] == '2.7.1+cu126'
     assert versions['torchvision'] == '0.22.1+cu126'
     assert versions['nvidia-cudnn-cu12'] == '9.5.1.17'

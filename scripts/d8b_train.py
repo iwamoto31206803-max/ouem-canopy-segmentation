@@ -15,7 +15,7 @@ import research_cuda as training
 from canopy_cpu_inference import new_model
 from d6a3_produce import canonical, identifier, need, pinned, plain
 from d6a_research_qa import digest, sha, strict_json
-from d6b_bundle import D7_FRESH, D7_GROUPS, D7_ID, D7_SCHEMA, D7_TRAIN, read_bundle
+from d6b_bundle import CONTROL_LIMIT, D7_FRESH, D7_GROUPS, D7_ID, D7_SCHEMA, D7_TRAIN, read_bundle
 from d8b_eval import COHORTS, compare
 from m1_4_bounded_overfit import finite_parameters, fingerprint
 from m1_6_colab_gpu_smoke import cuda_memory
@@ -442,7 +442,9 @@ def main():
     if smoke:
         data, historical, model, pair = smoke_inputs(commit)
     else:
-        need(sha(safe_path(args.bundle, 'bundle.json')) == args.bundle_sha256, 'D8 bundle control SHA')
+        control = safe_path(args.bundle, 'bundle.json')
+        need(control.stat().st_size <= CONTROL_LIMIT, 'D8 bundle control size')
+        need(pinned(control, args.bundle_sha256)['schema'] == D7_SCHEMA, 'D8 requires the frozen D7 bundle')
         spec, data, historical = read_bundle(args.bundle)
         protected += (args.bundle,)
         run_ids = ({'A': args.run_a, 'B': args.run_b} if mode == 'plan' else
