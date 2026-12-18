@@ -211,15 +211,26 @@ def test_cold_resume_equals_uninterrupted(campaign, tmp_path):
     assert [row['lr'] for row in tracked] == [d8.learning_rate(arm, u) for u in (1, 2, 3, 4)]
     assert [row['loss'] for row in tracked] == losses
     assert second['parent']['receipt_sha256'] == pin and resumed['next_item'] is None
-    assert assessment.compare(c.pair, c.step0, c.pin0, {'B': (final, final_pin)})['triage']['status'] == 'INCOMPLETE'
+    single = assessment.compare(c.pair, c.step0, c.pin0, {'B': (final, final_pin)})
+    assert single['triage']['status'] == single['disposition'] == 'INCOMPLETE'
+    assert single['pair_sha256'] == identifier(c.pair) and single['step0_receipt_sha256'] == c.pin0
+    assert single['arms'] == {'B': {'run_id': 'arm-b', 'receipt_sha256': final_pin}}
+    with pytest.raises(ValueError, match='boundary or profile mismatch'):
+        assessment.compare(c.pair, c.step0, c.pin0, {'A': (final, final_pin)})
 
     a1 = c.segment('a-first', arm='A')
     a_parent, a_pin = checkpoint(tmp_path, 'a-first', a1)
+    interim = assessment.compare(c.pair, c.step0, c.pin0, {'A': (a_parent, a_pin), 'B': (parent, pin)})
+    assert interim['disposition'] == 'INTERMEDIATE' and interim['triage']['status'] == 'INCOMPLETE'
+    assert interim['arms']['A']['receipt_sha256'] == a_pin
     a2 = c.segment('a-second', arm='A', resume=a_parent, receipt=a_pin)
     a_final, a_final_pin = checkpoint(tmp_path, 'a-second', a2)
     combined = assessment.compare(c.pair, c.step0, c.pin0,
                                   {'A': (a_final, a_final_pin), 'B': (final, final_pin)})
-    assert combined['step'] == 4
+    assert combined['step'] == 4 and combined['disposition'] == 'FINAL'
+    assert combined['pair_sha256'] == identifier(c.pair) and combined['step0_receipt_sha256'] == c.pin0
+    assert combined['arms'] == {'A': {'run_id': 'arm-a', 'receipt_sha256': a_final_pin},
+                                'B': {'run_id': 'arm-b', 'receipt_sha256': final_pin}}
     assert combined['triage']['status'] != 'INCOMPLETE'
     assert set(combined['deltas']['fresh_val25']) == {'A_minus_step0', 'B_minus_step0', 'B_minus_A'}
     with pytest.raises(ValueError, match='matched update counts'):
@@ -309,10 +320,62 @@ def test_relay_receipt_last_and_time_reserve(campaign, tmp_path, monkeypatch):
         campaign.segment('failed-relay')
     assert (tmp_path/'output-failed-relay/checkpoint-0002/receipt.json').is_file()
     assert not (tmp_path/'backup-failed-relay/checkpoint-0002/receipt.json').exists()
+    failure = strict_json((tmp_path/'output-failed-relay/error.json').read_bytes())
+    local = failure['local_receipt']
+    assert failure['phase'] == 'relay' and failure['elapsed_seconds'] >= failure['relay_seconds'] >= 0
+    assert relay.verify(tmp_path/'output-failed-relay'/local['name'], local['receipt_sha256'])
     times = chain((0,), repeat(1500))
     with pytest.raises(ValueError, match='time reserve'):
         campaign.segment('expired', arm='A', clock=lambda: next(times))
     assert not list((tmp_path/'backup-expired').rglob('receipt.json'))
+
+
+@pytest.mark.parametrize('phase, finished', [('evaluation', 1800), ('snapshot', 1801),
+                                              ('checkpoint', 1810), ('relay', 1825), ('reserve', 1550)])
+def test_segment_phase_caps_keep_valid_local_checkpoint(campaign, tmp_path, monkeypatch, phase, finished):
+    now = 0
+    invoked = []
+    evaluate, snapshot, save, copy_receipt = d8.evaluate, d8.legacy.snapshot, d8._checkpoint, relay.copy
+
+    def timed(name, action):
+        def call(*args, **kwargs):
+            nonlocal now
+            invoked.append(name)
+            result = action(*args, **kwargs)
+            if name == phase or (phase == 'reserve' and name == 'evaluation'):
+                now = finished
+            return result
+        return call
+
+    monkeypatch.setattr(d8, 'evaluate', timed('evaluation', evaluate))
+    monkeypatch.setattr(d8.legacy, 'snapshot', timed('snapshot', snapshot))
+    monkeypatch.setattr(d8, '_checkpoint', timed('checkpoint', save))
+    monkeypatch.setattr(relay, 'copy', timed('relay', copy_receipt))
+    output, backup = tmp_path/'output-timed', tmp_path/'backup-timed'
+    if phase in ('evaluation', 'snapshot'):
+        with pytest.raises(ValueError, match='time cap before checkpoint'):
+            campaign.segment('timed', clock=lambda: now)
+        failure = strict_json((output/'error.json').read_bytes())
+        assert failure['phase'] == 'checkpoint' and failure['local_receipt'] is None
+        assert failure['elapsed_seconds'] == finished and failure['overrun_seconds'] == finished - 1800
+        assert failure['time_cap_reached'] and (output/'pending/updates.jsonl').is_file()
+        assert invoked == (['evaluation'] if phase == 'evaluation' else ['evaluation', 'snapshot'])
+        assert not list(backup.rglob('receipt.json'))
+        return
+
+    result = campaign.segment('timed', clock=lambda: now)
+    assert result['elapsed_seconds'] == finished
+    assert result['overrun_seconds'] == max(0, finished - 1800)
+    assert result['time_cap_reached'] == (finished >= 1800)
+    assert relay.verify(output/result['name'], result['receipt_sha256'])
+    if phase == 'checkpoint':
+        assert result['status'] == 'LOCAL_CHECKPOINT_ONLY' and result['relay_status'] == 'SKIPPED_TIME_CAP'
+        assert result['relay_seconds'] is None and 'relay' not in invoked
+        assert not list(backup.rglob('receipt.json'))
+    else:
+        assert result['status'] == 'SEGMENT_COMPLETE' and result['relay_status'] == 'COMPLETE'
+        assert result['relay_seconds'] == (finished if phase == 'relay' else 0)
+        assert relay.verify(backup/result['name'], result['receipt_sha256'])
 
 
 def test_compare_cli_keeps_sealed_inputs_read_only(campaign, tmp_path, monkeypatch):
@@ -330,7 +393,9 @@ def test_compare_cli_keeps_sealed_inputs_read_only(campaign, tmp_path, monkeypat
     output = tmp_path/'comparison.json'
     monkeypatch.setattr(sys, 'argv', [*argv, str(output)])
     d8.main()
-    assert strict_json(output.read_bytes())['triage']['status'] == 'INCOMPLETE'
+    evidence = strict_json(output.read_bytes())
+    assert evidence['triage']['status'] == evidence['disposition'] == 'INCOMPLETE'
+    assert evidence['pair_sha256'] == sha(plan) and evidence['arms'] == {}
 
 
 def test_plan_cli_rejects_wrong_bundle_before_reader(tmp_path, monkeypatch):

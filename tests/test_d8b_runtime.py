@@ -13,7 +13,8 @@ import d8b_runtime as runtime
 
 def test_wheel_lock_checks():
     versions = runtime.locked_versions()
-    assert len(versions) == 51
+    assert len(versions) == 52
+    assert versions['pyarrow'] == '18.1.0'
     assert versions['torch'] == '2.7.1+cu126'
     assert versions['torchvision'] == '0.22.1+cu126'
     assert versions['nvidia-cudnn-cu12'] == '9.5.1.17'
@@ -77,3 +78,35 @@ def test_gpu_cli_fails_before_probe_without_owner_flag(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match='owner GPU authorization'):
         runtime.main()
     assert not attempt.exists()
+
+
+@pytest.mark.parametrize('missing_pyarrow', [False, True], ids=['imports-pass', 'pyarrow-missing'])
+def test_application_import_check_records_in_fresh_cpu_child(tmp_path, missing_pyarrow):
+    child = """
+import sys
+from importlib.abc import MetaPathFinder
+sys.path.insert(0, sys.argv[1])
+if sys.argv[2] == 'True':
+    class MissingArrow(MetaPathFinder):
+        def find_spec(self, fullname, path=None, target=None):
+            if fullname == 'pyarrow':
+                raise ModuleNotFoundError('fixture: missing pyarrow', name=fullname)
+    sys.meta_path.insert(0, MissingArrow())
+from d8b_runtime import check_application_imports
+check_application_imports()
+assert 'pyarrow.parquet' in sys.modules
+"""
+    path = tmp_path/'import-attempt'
+    command = [sys.executable, '-B', '-u', '-c', child, str(Path(runtime.__file__).parent), str(missing_pyarrow)]
+    expected = int(missing_pyarrow)
+    assert runtime.run_logged(command, path, 'runtime-preflight') == expected
+    result = json.loads((path/'result.json').read_text())
+    assert result['return_code'] == expected
+    log = (path/'child.log').read_text()
+    assert 'D8 application import check: d8b_train' in log
+    if missing_pyarrow:
+        assert result['status'] == 'FAILED' and 'fixture: missing pyarrow' in log
+        assert 'D8 application import check: d8b_eval' not in log
+    else:
+        assert result['status'] == 'PASS'
+        assert all(f'D8 application import check: {module}' in log for module in runtime.APPLICATION_MODULES)

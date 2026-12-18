@@ -2,6 +2,7 @@
 import argparse
 import base64
 import hashlib
+from importlib import import_module
 import importlib.metadata as metadata
 import json
 import os
@@ -23,6 +24,7 @@ CUDA_LIBRARY = re.compile(r'^lib(?:cudnn\w*|cublas\w*|cudart|nvrtc[\w-]*|cupti\w
                           r'cufft\w*|curand\w*|cusolver\w*|cusparse\w*|nccl|nvJitLink|'
                           r'cufile\w*|nvToolsExt)\.so(?:\.|$)')
 REQUIRED_LIBRARIES = ('libcudnn.so', 'libcublas.so', 'libcudart.so')
+APPLICATION_MODULES = ('d8b_train', 'd8b_eval', 'd6b_bundle', 'd6b_relay', 'satlaspretrain_models')
 
 
 def require(condition, message):
@@ -103,6 +105,14 @@ def current_libraries():
     return library_record(Path('/proc/self/maps').read_text(), metadata.distributions())
 
 
+def check_application_imports():
+    """Import the actual entry point and runtime helpers without running them."""
+    for module in APPLICATION_MODULES:
+        print(f'D8 application import check: {module}', flush=True)
+        import_module(module)
+    return list(APPLICATION_MODULES)
+
+
 def live_profile(runtime_id, scratch):
     """Run only in a separately authorized GPU session."""
     require(sys.platform == 'linux' and platform.machine() == 'x86_64'
@@ -123,6 +133,7 @@ def live_profile(runtime_id, scratch):
     packages = list(metadata.distributions())
     observed = {canonicalize_name(p.metadata['Name']): p.version for p in packages}
     require(observed == locked_versions() and len(observed) == len(packages), 'D8 installed wheel versions')
+    application_imports = check_application_imports()
     driver_info = subprocess.check_output(
         ['nvidia-smi', '--query-gpu=driver_version,name', '--format=csv,noheader'], text=True).splitlines()
     require(len(driver_info) == 1, 'D8 one GPU required')
@@ -134,7 +145,6 @@ def live_profile(runtime_id, scratch):
     import PIL
     import pyproj
     import rasterio
-    import satlaspretrain_models  # noqa: F401 - importability is part of the preflight.
     import torch
     import torchvision
 
@@ -163,6 +173,7 @@ def live_profile(runtime_id, scratch):
                     pyproj=pyproj.proj_version_str,
                     mapped_libraries={key: value['sha256'] for key, value in libraries.items()})
     return dict(runtime_id=runtime_id, software=software, mapped_libraries=libraries,
+                application_imports=application_imports,
                 boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
                 scratch_free_bytes=shutil.disk_usage(scratch).free)
 

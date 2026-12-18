@@ -228,6 +228,12 @@ def claim_segment(ledger, binding, session, start, parent_pin):
     return claim
 
 
+def segment_timing(started, finished):
+    elapsed = finished - started
+    return dict(elapsed_seconds=elapsed, time_cap_reached=elapsed >= SECONDS,
+                overrun_seconds=max(0, elapsed - SECONDS))
+
+
 def run_segment(data, historical, pair, arm, model, device, environment, session, output, backup,
                 *, ledger, step0, step0_sha, resume=None, receipt_sha=None, protected=(),
                 clock=time.monotonic, started=None):
@@ -238,7 +244,8 @@ def run_segment(data, historical, pair, arm, model, device, environment, session
          and total == len(schedule['train']) and bool(resume) == bool(receipt_sha)
          and legacy.valid_id(session), 'D8 segment binding or resume inputs')
     started = clock() if started is None else started
-    deadline = started + SECONDS - RESERVE
+    cap = started + SECONDS
+    deadline = cap - RESERVE
     fingerprints = read_start(step0, step0_sha, pair, environment['software'])
     if device == 'cuda':
         torch.cuda.reset_peak_memory_stats()
@@ -267,6 +274,8 @@ def run_segment(data, historical, pair, arm, model, device, environment, session
     pending.mkdir()
     completed = start
     phase = 'claim'
+    local_receipt = None
+    relay_started = None
     try:
         claim = claim_segment(ledger, binding, session, start, receipt_sha)
         phase = 'updates'
@@ -300,8 +309,11 @@ def run_segment(data, historical, pair, arm, model, device, environment, session
                  panels=completed == total)
         phase = 'checkpoint'
         checkpoint_started = clock()
+        need(checkpoint_started < cap, 'D8 time cap before checkpoint')
         record_cuda_libraries(pending, device, environment['software'])
         state = legacy.snapshot(model, optimizer, device, binding, schedule, session, environment, parent, completed)
+        need(clock() < cap, 'D8 time cap before checkpoint serialization')
+        # Complete a started local publication, including its receipt, even if it crosses the cap.
         _checkpoint(pending / 'checkpoint.pth', state)
         name = f'checkpoint-{completed:04d}'
         legacy.json_new(pending / 'boundary.json',
@@ -317,18 +329,33 @@ def run_segment(data, historical, pair, arm, model, device, environment, session
         details = dict(kind='checkpoint', completed=completed, run_id=binding['run_id'],
                        binding_sha256=identifier(binding), session=session, parent=parent, environment=environment)
         pin = relay.seal(source, details)
+        local_receipt = dict(name=name, receipt_sha256=pin)
+        local_finished = clock()
         phase = 'relay'
-        relay_started = clock()
-        relay.copy(source, pin, backup / name)
-        result = dict(status='RUN_COMPLETE' if completed == total else 'SEGMENT_COMPLETE',
-                      completed=completed, session=session, parent=parent, name=name, receipt_sha256=pin,
-                      checkpoint_phase_seconds=relay_started-checkpoint_started,
-                      relay_seconds=clock()-relay_started)
+        status = 'LOCAL_CHECKPOINT_ONLY'
+        relay_status = 'SKIPPED_TIME_CAP'
+        finished = local_finished
+        if local_finished < cap:
+            relay_started = local_finished
+            relay.copy(source, pin, backup / name)
+            finished = clock()
+            relay_status = 'COMPLETE'
+            status = 'RUN_COMPLETE' if completed == total else 'SEGMENT_COMPLETE'
+        phase = 'result'
+        result = dict(status=status, completed=completed, session=session, parent=parent,
+                      **local_receipt, checkpoint_phase_seconds=local_finished - checkpoint_started,
+                      relay_status=relay_status, relay_seconds=None if relay_started is None else finished - relay_started,
+                      **segment_timing(started, finished))
         legacy.json_new(claim / 'local-result.json', result)
         return result
     except Exception as exc:
+        failed_at = clock()
+        relay_end = finished if phase == 'result' else failed_at
         legacy.json_new(output / 'error.json', dict(phase=phase, type=type(exc).__name__,
-                        message=str(exc)[:4096], start=start, completed_in_attempt=completed))
+                        message=str(exc)[:4096], start=start, completed_in_attempt=completed,
+                        local_receipt=local_receipt,
+                        relay_seconds=None if relay_started is None else relay_end - relay_started,
+                        **segment_timing(started, failed_at)))
         raise
 
 

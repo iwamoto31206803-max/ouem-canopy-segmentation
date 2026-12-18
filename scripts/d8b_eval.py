@@ -86,6 +86,7 @@ def compare(pair, step0, step0_sha, arms):
     need(before['kind'] == 'd8-step-zero' and before['pair_sha256'] == identifier(pair),
          'D8 comparison step-zero identity')
     folders = {'step0': step0}
+    verified_arms = {}
     steps = set()
     for arm, (folder, pin) in arms.items():
         binding = pair['arms'][arm]
@@ -99,6 +100,7 @@ def compare(pair, step0, step0_sha, arms):
              and type(step) is int and 0 < step <= binding['config']['total']
              and step % binding['config']['eval_every'] == 0, 'D8 comparison boundary or profile mismatch')
         folders[arm] = folder
+        verified_arms[arm] = dict(run_id=details['run_id'], receipt_sha256=pin)
         steps.add(step)
     need(len(steps) <= 1, 'D8 comparison requires matched update counts')
     step = next(iter(steps), 0)
@@ -111,5 +113,8 @@ def compare(pair, step0, step0_sha, arms):
             pairs.append(('A', 'B'))
         deltas[name] = {f'{b}_minus_{a}': comparison(rows[a], rows[b])['delta_b_minus_a'] for a, b in pairs}
     final = step == pair['arms']['A']['config']['total']
-    return dict(step=step, step0_receipt_sha256=step0_sha, summaries=summaries, deltas=deltas,
+    disposition = ('INCOMPLETE' if set(verified_arms) != {'A', 'B'}
+                   else 'FINAL' if final else 'INTERMEDIATE')
+    return dict(step=step, disposition=disposition, pair_sha256=before['pair_sha256'],
+                step0_receipt_sha256=step0_sha, arms=verified_arms, summaries=summaries, deltas=deltas,
                 triage=advancement(summaries, final))
