@@ -160,12 +160,16 @@ def resources(device):
 
 def record_cuda_libraries(dest, device, profile):
     if device == 'cuda':
-        from d8b_runtime import current_libraries
+        from d8b_runtime import current_libraries, current_provider_driver
 
         libraries = current_libraries()
         need(all(key in libraries and libraries[key]['sha256'] == value
                  for key, value in profile['mapped_libraries'].items()), 'D8 CUDA library identity changed')
         legacy.json_new(dest / 'mapped-libraries.json', libraries)
+        if 'provider_driver' in profile:
+            driver = current_provider_driver(profile['driver'])
+            need(driver['identity'] == profile['provider_driver'], 'D8 NVIDIA driver library identity changed')
+            legacy.json_new(dest / 'driver-libraries.json', driver)
 
 
 def start_pins(model, optimizer, device):
