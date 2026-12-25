@@ -57,6 +57,36 @@ def test_allocation_stops_before_setup_without_supported_t4(ops, monkeypatch, ou
     assert ops['allocated_t4']() == {'driver': '560.28.03', 'name': 'Tesla T4'}
 
 
+def test_failure_displays_bounded_outer_and_inner_logs(ops, tmp_path, capsys):
+    outer, inner = tmp_path/'outer', tmp_path/'inner'
+    outer.mkdir()
+    inner.mkdir()
+    (outer/'child.log').write_bytes(b'outer exit')
+    (inner/'child.log').write_bytes(b'OMIT_ME' + b'x'*4200 + b'inner traceback')
+    ops['show_child_failure'](outer, inner)
+    visible = capsys.readouterr().out
+    assert 'outer exit' in visible and 'inner traceback' in visible and 'OMIT_ME' not in visible
+    assert (inner/'child.log').read_bytes().startswith(b'OMIT_ME')
+
+
+def test_launcher_uses_driver_environment_only_for_gpu_commands(cells, ops, tmp_path):
+    source = '\n'.join(''.join(c['source']) for c in cells)
+    logged = next(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name == 'logged')
+    calls = []
+    driver_env = {'LD_LIBRARY_PATH': '/content/ouem-d8c-nvidia-driver'}
+    ops.update(EVIDENCE=tmp_path, ENV=['env', '-u', 'LD_LIBRARY_PATH'], DRIVER_ENV=driver_env,
+               run_logged=lambda command, attempt, label, **kw: calls.append((command, label, kw['env'])) or 0)
+    exec(compile(ast.Module(body=[logged], type_ignores=[]), 'd8c-logged', 'exec'), ops)
+    ops['logged']('install', ['python', '-m', 'pip'])
+    ops['logged']('probe-launcher', ['python', 'runtime.py', 'probe'], driver=True)
+    ops['logged']('segment-launcher', ['python', 'runtime.py', 'trainer-attempt'], driver=True)
+    assert calls == [
+        (['env', '-u', 'LD_LIBRARY_PATH', 'python', '-m', 'pip'], 'install', None),
+        (['python', 'runtime.py', 'probe'], 'probe-launcher', driver_env),
+        (['python', 'runtime.py', 'trainer-attempt'], 'segment-launcher', driver_env),
+    ]
+
+
 @pytest.mark.parametrize('corrupt', [False, True])
 def test_api_readback_uses_retained_pin_and_file_ids(ops, tmp_path, corrupt):
     payload = b'synthetic'
@@ -106,8 +136,11 @@ def test_verify_synthetic_boundary_checks_next_item_and_single_update(ops, tmp_p
     row = dict(schedule['train'][step-1], lr=lr, loss=0.42, memory={'max_reserved_bytes': 1024})
     log.write_text(json.dumps(row)+'\n')
     (tmp_path/'boundary.json').write_text(json.dumps(boundary))
-    (tmp_path/'receipt.json').write_text(json.dumps({'details': dict(run_id='smoke-B', completed=step, parent=parent)}))
+    driver = {'search_path': '/content/ouem-d8c-nvidia-driver'}
+    (tmp_path/'receipt.json').write_text(json.dumps({'details': dict(run_id='smoke-B', completed=step, parent=parent,
+                                      environment={'software': {'provider_driver': driver}})}))
     (tmp_path/'mapped-libraries.json').write_text('{}')
+    (tmp_path/'driver-libraries.json').write_text(json.dumps({'identity': driver}))
     assert ops['verify_segment'](pair, tmp_path, step, '0'*64, 'runtime', parent) == (row, boundary)
     with log.open('a') as f:
         f.write(json.dumps(row)+'\n')

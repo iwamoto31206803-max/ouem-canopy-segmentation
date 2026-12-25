@@ -20,6 +20,8 @@ OUEM's Kunitachi supported-subset PoC provides downstream context. Its evidence 
 
 ## Separate approval 1 · disposable synthetic T4 smoke
 
+The [D8-C Colab runbook](D8C_COLAB_SYNTHETIC_SMOKE.md) owns the notebook workflow and the provider-specific driver-discovery procedure. The commands below describe the default isolated D8-B profile.
+
 1. Use a fresh, disposable Linux runtime at the reviewed code SHA with one free T4, approved storage and a fresh private directory for evidence. Measure free scratch before installing. Download the [interpreter archive](https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz) into scratch and verify the digest above before extracting. Set `D8_PYTHON` to the extracted `python/bin/python3.12` and `D8_VENV` to a fresh isolated path. The candidate avoids system-site packages and inherited Python/CUDA library overrides.
 
    ```bash
