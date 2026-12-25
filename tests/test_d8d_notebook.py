@@ -1,5 +1,6 @@
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -215,3 +216,117 @@ def test_drive_http_pacing_waits_between_requests(ops, monkeypatch):
     clock[0] += .5
     assert paced('media chunk') == 'media chunk'
     assert sent == ['metadata', 'media chunk'] and sleeps == [1.]
+
+
+@pytest.fixture
+def preservation(ops, settings, tmp_path):
+    run = tmp_path/'runtime'
+    evidence = run/'evidence'
+    attempt = 'attempt-synthetic'
+    remote = tmp_path/'drive'/'attempts'/attempt
+    evidence.mkdir(parents=True)
+    remote.mkdir(parents=True)
+    ops.update(S=settings, RUNDIR=run, EVIDENCE=evidence, REMOTE=remote, ATTEMPT=attempt,
+               API=object(), shutil=shutil)
+    source = next(c for c in code_cells(NOTEBOOK) if 'def preserve_attempt' in c)
+    return SimpleNamespace(ops=ops, run=run, evidence=evidence, remote=remote, attempt=attempt,
+                           execute=lambda: exec(compile(source, 'd8d_section7', 'exec'), ops))
+
+
+def install_test_readback(fixture, interruption=None, retry=False):
+    ops = fixture.ops
+    target = fixture.remote/'evidence'
+
+    def remote_folder(api, campaign, *parts):
+        assert api is ops['API'] and campaign == ops['S']['campaign']
+        assert parts == ('attempts', fixture.attempt, 'evidence')
+        return target
+
+    def item(api, folder, name):
+        path = folder/name
+        if path.is_dir():
+            return {'id': path, 'mimeType': ops['FOLDER_MIME']}
+        return {'id': path, 'size': path.stat().st_size}
+
+    def download(api, item, path, size):
+        assert api is ops['API']
+        if retry and path.name == 'index.json':
+            diagnostic = fixture.evidence/'drive-read-failures'/'new.json'
+            diagnostic.parent.mkdir(exist_ok=True)
+            ops['write_json'](diagnostic, {'status': 'RETRY', 'attempt': 1})
+        if interruption is not None:
+            raise interruption
+        data = item['id'].read_bytes()
+        assert len(data) == size
+        with path.open('xb') as output:
+            output.write(data)
+
+    ops.update(remote_folder=remote_folder, remote_item=item, download_member=download)
+
+
+@pytest.mark.parametrize('phase', ['setup', 'preflight', 'plan', 'staging'])
+def test_section7_preserves_failed_phase_without_downstream_cells(preservation, phase):
+    p = preservation
+    # These are the state and files available at the point the operator skips to Section 7.
+    select_segment(p.ops['S'])
+    p.ops['write_json'](p.evidence/(phase+'.json'), {'status': 'FAILED', 'phase': phase})
+    expected = {phase+'.json'}
+    if phase == 'staging':
+        campaign = p.run/'campaign'
+        claim = campaign/'claims'/'arm-b'/'from-0000'
+        claim.mkdir(parents=True)
+        p.ops['write_json'](claim/'claim.json', {'start': 0})
+        p.ops.update(PAIR={'arms': {'B': {'run_id': 'arm-b'}}}, CAMPAIGN=campaign)
+        expected.add('claim.json')
+    assert not {'OUT', 'PROFILE', 'read_sealed', 'PY'} & p.ops.keys()
+    install_test_readback(p)
+    p.execute()
+    index = p.remote/'evidence/index.json'
+    manifest = p.ops['read_json'](index)
+    assert set(manifest['files']) == expected
+    proof = p.ops['read_json'](p.remote/'evidence-readback.json')
+    assert proof['status'] == 'REMOTE_READBACK_PASS' and proof['receipt_sha256'] == p.ops['sha'](index)
+    assert proof['members'] == len(expected)
+    assert proof['bytes'] == index.stat().st_size + sum(m['size'] for m in manifest['files'].values())
+    assert proof['seconds'] >= 0 and (p.run/'evidence-readback.json').is_file()
+    assert not (p.remote/'evidence/evidence-readback.json').exists()
+
+
+@pytest.mark.parametrize('interruption', [None, RuntimeError('integrity mismatch'), KeyboardInterrupt()])
+def test_section7_post_index_diagnostics_keep_sealed_index(preservation, interruption):
+    p = preservation
+    prior = p.evidence/'drive-read-failures'/'prior.json'
+    prior.parent.mkdir()
+    p.ops['write_json'](prior, {'status': 'HOLD', 'attempt': 2})
+    install_test_readback(p, interruption=interruption, retry=True)
+    if interruption is None:
+        p.execute()
+    else:
+        with pytest.raises(type(interruption)):
+            p.execute()
+    index = p.remote/'evidence/index.json'
+    assert set(p.ops['read_json'](index)['files']) == {'drive-read-failures/prior.json'}
+    sidecar = p.ops['read_json'](p.remote/'evidence-readback-diagnostics.json')
+    assert sidecar['index_sha'] == p.ops['sha'](index)
+    assert sidecar['entries'] == [{'status': 'RETRY', 'attempt': 1}]
+    assert (p.run/'evidence-readback-diagnostics.json').read_bytes() == (
+        p.remote/'evidence-readback-diagnostics.json').read_bytes()
+    assert (p.remote/'evidence-readback.json').is_file() == (interruption is None)
+    if interruption is not None:
+        assert type(interruption).__name__ in sidecar['error']
+    else:
+        assert sidecar['error'] is None
+
+
+@pytest.mark.parametrize('prepare', ['unmounted', 'attempt-not-created'])
+def test_section7_guides_local_preservation_if_drive_unavailable(preservation, prepare, capsys):
+    p = preservation
+    original = p.evidence/'setup.json'
+    p.ops['write_json'](original, {'status': 'FAILED'})
+    if prepare == 'unmounted':
+        del p.ops['REMOTE']
+    else:
+        p.ops['REMOTE'] = p.remote.with_name('missing-attempt')
+    p.execute()
+    assert original.is_file() and str(p.evidence) in capsys.readouterr().out
+    assert not (p.remote/'evidence').exists()
