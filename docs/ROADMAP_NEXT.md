@@ -5,7 +5,7 @@ Revision **2026-12-21** — D8 research and OUEM R5-E follow-up. The [Project Ch
 ## Parallel work after the GSI pilot — 2026-12-14
 
 - **OUEM 3D canopy.** After the provider closed #134 on handoff readiness, OUEM accepted the saved Step2472 rasters as horizontal evidence for same-owner private noncommercial research on both R3 grids. OUEM owns the separate vertical point-cloud/CHMv2 and 3D research work. Keep the PoC v0.1 reference frozen. [OUEM handoff and acceptance](OUEM_HANDOFF.md)
-- **Segmentation research.** The reviewed [D8-A](D8_RESEARCH_DESIGN.md) design holds data, architecture and loss fixed for the LR comparison from Step2472. D8-B CPU/synthetic preparation was accepted. Review the [D8-C driver-discovery correction](implementation/D8C_COLAB_SYNTHETIC_SMOKE.md) and obtain separate approval before a fresh Session A. Real matched training requires a separate decision after technical review.
+- **Segmentation research.** The reviewed [D8-A](D8_RESEARCH_DESIGN.md) design holds data, architecture and loss fixed for the LR comparison from Step2472. D8-B CPU/synthetic preparation was accepted. Review the [D8-C recovered Session A handoff](implementation/D8C_COLAB_SYNTHETIC_SMOKE.md) and obtain separate approval before the cold Session B. Real matched training requires a separate decision after technical review.
 
 ## Historical work order established at D7 closeout
 
