@@ -25,6 +25,13 @@ CUDA_LIBRARY = re.compile(r'^lib(?:cudnn\w*|cublas\w*|cudart|nvrtc[\w-]*|cupti\w
                           r'cufile\w*|nvToolsExt)\.so(?:\.|$)')
 REQUIRED_LIBRARIES = ('libcudnn.so', 'libcublas.so', 'libcudart.so')
 APPLICATION_MODULES = ('d8b_train', 'd8b_eval', 'd6b_bundle', 'd6b_relay', 'satlaspretrain_models')
+COLAB_DRIVER_DIR = Path('/usr/lib64-nvidia')
+COLAB_DRIVER_SEARCH = Path('/content/ouem-d8c-nvidia-driver')
+DRIVER_LIBRARY = re.compile(
+    r'(?P<family>libcuda|libcudadebugger|libnvidia-(?:ml|ptxjitcompiler|gpucomp|nvvm|nvvm70))'
+    r'\.so(?:\.[0-9]+)*$'
+)
+CORE_DRIVERS = ('libcuda', 'libnvidia-ml')
 
 
 def require(condition, message):
@@ -58,14 +65,84 @@ def locked_versions():
     return versions
 
 
-def loaded_paths(text):
+def driver_link_target(path):
+    target = path.readlink()
+    if not target.is_absolute():
+        target = path.parent / target
+    family = DRIVER_LIBRARY.fullmatch(path.name)['family']
+    match = DRIVER_LIBRARY.fullmatch(target.name)
+    require(target.parent == path.parent and match and match['family'] == family,
+            f'Unsafe driver library link: {path}')
+    return target
+
+
+def require_trusted_path(path):
+    if sys.platform == 'linux':
+        info = path.stat()
+        require(info.st_uid == 0 and not info.st_mode & 0o022, f'Untrusted NVIDIA driver path: {path}')
+
+
+def provider_driver_sources():
+    root = COLAB_DRIVER_DIR
+    require(root.is_dir() and root.resolve(strict=True) == root, 'Unsafe provider driver directory')
+    require_trusted_path(root)
+    aliases = {}
+    for entry in sorted(root.iterdir()):
+        require(not CUDA_LIBRARY.match(entry.name), f'Unexpected CUDA toolkit library at provider: {entry}')
+        if not DRIVER_LIBRARY.fullmatch(entry.name):
+            continue
+        if entry.is_symlink():
+            driver_link_target(entry)
+        resolved = entry.resolve(strict=True)
+        require(resolved.parent == root and resolved.is_file(), f'Unsafe provider driver library: {entry}')
+        require_trusted_path(resolved)
+        aliases[entry.name] = resolved
+    require(all(f'{name}.so.1' in aliases for name in CORE_DRIVERS), 'Provider driver sonames missing')
+    return aliases
+
+
+def provider_driver_aliases(environ):
+    """An empty search path uses the original isolated profile."""
+    search = environ.get('LD_LIBRARY_PATH', '')
+    if not search:
+        return {}
+    directory = COLAB_DRIVER_SEARCH
+    require(search == str(directory), 'Unexpected NVIDIA driver library search path')
+    require(directory.is_dir() and directory.resolve(strict=True) == directory, 'Unsafe driver search directory')
+    require_trusted_path(directory)
+    expected = provider_driver_sources()
+    entries = {entry.name: entry for entry in directory.iterdir()}
+    require(entries.keys() == expected.keys(), 'Unexpected NVIDIA driver search inventory')
+    for name, entry in entries.items():
+        require(entry.is_symlink() and entry.readlink() == expected[name],
+                f'Unsafe NVIDIA driver search link: {entry}')
+    return expected
+
+
+def colab_driver_environment(environ):
+    """Publish a fresh driver-only search directory in disposable Colab scratch."""
+    require(environ.get('LD_LIBRARY_PATH', '') in ('', str(COLAB_DRIVER_DIR)),
+            'Unexpected inherited NVIDIA driver library search path')
+    sources = provider_driver_sources()
+    directory = COLAB_DRIVER_SEARCH
+    require(directory.parent.resolve(strict=True) == directory.parent, 'Unsafe driver search parent')
+    directory.mkdir(mode=0o700)
+    for name, target in sources.items():
+        (directory / name).symlink_to(target)
+    clean = {key: value for key, value in environ.items() if key not in ('PYTHONPATH', 'LD_PRELOAD')}
+    clean['LD_LIBRARY_PATH'] = str(directory)
+    provider_driver_aliases(clean)
+    return clean
+
+
+def loaded_paths(text, pattern=CUDA_LIBRARY):
     paths = set()
     for line in text.splitlines():
         fields = line.split(maxsplit=5)
         if len(fields) != 6 or not fields[-1].startswith('/'):
             continue
         name = Path(fields[-1].removesuffix(' (deleted)'))
-        if CUDA_LIBRARY.match(name.name):
+        if pattern.match(name.name):
             require(not fields[-1].endswith(' (deleted)'), f'Deleted mapped library {name}')
             paths.add(name.resolve())
     return paths
@@ -105,6 +182,33 @@ def current_libraries():
     return library_record(Path('/proc/self/maps').read_text(), metadata.distributions())
 
 
+def provider_driver_mappings(driver, aliases, maps):
+    for name in CORE_DRIVERS:
+        path = aliases[f'{name}.so.1']
+        require(path.name == f'{name}.so.{driver}', f'Provider {name} does not match driver version {driver}')
+    paths = set(aliases.values())
+    mapped = loaded_paths(maps, DRIVER_LIBRARY)
+    require(mapped <= paths and all(aliases[f'{name}.so.1'] in mapped for name in CORE_DRIVERS),
+            'Missing or competing mapped provider driver library')
+    require(len({DRIVER_LIBRARY.fullmatch(p.name)['family'] for p in mapped}) == len(mapped),
+            'Mixed mapped provider driver library versions')
+    return mapped
+
+
+def provider_driver_record(driver, aliases, maps):
+    mapped = provider_driver_mappings(driver, aliases, maps)
+    identity = dict(search_path=str(COLAB_DRIVER_SEARCH), provider_path=str(COLAB_DRIVER_DIR),
+                    aliases={name: str(path) for name, path in aliases.items()},
+                    sha256={str(path): sha256(path) for path in sorted(set(aliases.values()))})
+    return dict(identity=identity, mapped_paths=list(map(str, sorted(mapped))))
+
+
+def current_provider_driver(driver):
+    aliases = provider_driver_aliases(os.environ)
+    require(bool(aliases), 'Expected validated provider driver path')
+    return provider_driver_record(driver, aliases, Path('/proc/self/maps').read_text())
+
+
 def check_application_imports():
     """Import the actual entry point and runtime helpers without running them."""
     for module in APPLICATION_MODULES:
@@ -121,8 +225,11 @@ def live_profile(runtime_id, scratch):
     require(sys.prefix != sys.base_prefix and site.ENABLE_USER_SITE is False
             and re.search(r'^include-system-site-packages\s*=\s*false\s*$',
                           (Path(sys.prefix) / 'pyvenv.cfg').read_text(), re.M | re.I)
-            and not any(os.environ.get(name) for name in ('PYTHONPATH', 'LD_PRELOAD', 'LD_LIBRARY_PATH')),
+            and not any(os.environ.get(name) for name in ('PYTHONPATH', 'LD_PRELOAD')),
             'D8 requires an isolated venv without library overrides')
+    driver_aliases = provider_driver_aliases(os.environ)
+    if driver_aliases:
+        print(f'D8 validated driver search: {COLAB_DRIVER_SEARCH}', flush=True)
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', runtime_id), 'D8 runtime ID required')
     libc, version = platform.libc_ver()
     require(libc == 'glibc' and tuple(map(int, version.split('.'))) >= (2, 28), 'D8 glibc floor')
@@ -134,12 +241,23 @@ def live_profile(runtime_id, scratch):
     observed = {canonicalize_name(p.metadata['Name']): p.version for p in packages}
     require(observed == locked_versions() and len(observed) == len(packages), 'D8 installed wheel versions')
     application_imports = check_application_imports()
-    driver_info = subprocess.check_output(
-        ['nvidia-smi', '--query-gpu=driver_version,name', '--format=csv,noheader'], text=True).splitlines()
+    try:
+        driver_info = subprocess.check_output(
+            ['nvidia-smi', '--query-gpu=driver_version,name', '--format=csv,noheader'],
+            text=True, stderr=subprocess.STDOUT).splitlines()
+    except subprocess.CalledProcessError as exc:
+        print((exc.output or '')[-4000:], flush=True)
+        raise
     require(len(driver_info) == 1, 'D8 one GPU required')
     driver, name = [part.strip() for part in driver_info[0].split(',', 1)]
     require(tuple(map(int, driver.split('.'))) >= DRIVER_FLOOR and name in ('Tesla T4', 'NVIDIA T4'),
             'D8 T4 or driver mismatch')
+    if driver_aliases:
+        from ctypes import CDLL
+
+        # Inspect both driver mappings before the first CUDA operation.
+        _driver_handles = [CDLL(f'{library}.so.1') for library in CORE_DRIVERS]
+        provider_driver_mappings(driver, driver_aliases, Path('/proc/self/maps').read_text())
 
     import numpy
     import PIL
@@ -172,19 +290,24 @@ def live_profile(runtime_id, scratch):
                     gdal=rasterio.__gdal_version__, rasterio_proj=rasterio.__proj_version__,
                     pyproj=pyproj.proj_version_str,
                     mapped_libraries={key: value['sha256'] for key, value in libraries.items()})
-    return dict(runtime_id=runtime_id, software=software, mapped_libraries=libraries,
-                application_imports=application_imports,
-                boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
-                scratch_free_bytes=shutil.disk_usage(scratch).free)
+    result = dict(runtime_id=runtime_id, software=software, mapped_libraries=libraries,
+                  application_imports=application_imports,
+                  boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
+                  scratch_free_bytes=shutil.disk_usage(scratch).free)
+    if driver_aliases:
+        record = current_provider_driver(driver)
+        software['provider_driver'] = record['identity']
+        result['mapped_driver_libraries'] = record['mapped_paths']
+    return result
 
 
-def run_logged(command, attempt, phase, limit=1024**2):
+def run_logged(command, attempt, phase, limit=1024**2, *, env=None):
     """Reuse #129's head/tail subprocess capture, retaining late stderr and traceback."""
     attempt.mkdir()
     code = None
     try:
         with (attempt / 'child.log').open('xb') as out:
-            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as child:
                 head_left, overflow = limit, 0
                 tail = bytearray()
                 for chunk in iter(lambda: child.stdout.read1(65536), b''):
@@ -217,6 +340,9 @@ def main():
     parser.add_argument('--attempt', type=Path, required=True)
     args, trainer_args = parser.parse_known_args()
     require(args.approved_gpu, 'This phase requires separate owner GPU authorization')
+    require(not any(os.environ.get(name) for name in ('PYTHONPATH', 'LD_PRELOAD')),
+            'D8 requires an isolated child environment')
+    provider_driver_aliases(os.environ)
     if args.mode == 'trainer-attempt':
         require(trainer_args and trainer_args[0] == '--', 'Provide D8 trainer arguments following --')
         command = [sys.executable, '-B', '-u', str(Path(__file__).with_name('d8b_train.py')), *trainer_args[1:]]
